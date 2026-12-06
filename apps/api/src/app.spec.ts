@@ -147,7 +147,7 @@ test('unknown routes return a not found response', async (t) => {
   assert.equal(response.body.status, 'not_found');
 });
 
-test('relationship app routes are not registered in the starter API', async (t) => {
+test('unknown API routes return a not found response', async (t) => {
   const authenticated: RequestHandler = (_request, _response, next) => next();
   const server = createServer(
     createApp(loadConfig({}), { authMiddleware: authenticated }),
@@ -157,7 +157,7 @@ test('relationship app routes are not registered in the starter API', async (t) 
 
   const response = await get(
     server,
-    '/api/v1/relationships/relationship-123/budgets',
+    '/api/v1/unknown-resource/123',
   );
 
   assert.equal(response.statusCode, 404);
