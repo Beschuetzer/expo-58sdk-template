@@ -38,9 +38,14 @@ const sharedTypesReferenceFiles = [
   path.join(root, 'apps', 'api', 'tsconfig.json'),
   path.join(root, 'README.md'),
 ];
-const templateSharedTypesName = '@expo-50sdk-template/shared-types';
 const EAS_PROJECT_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EXPO_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const IOS_BUNDLE_IDENTIFIER_PATTERN =
+  /^[A-Za-z0-9][A-Za-z0-9-]*(?:\.[A-Za-z0-9][A-Za-z0-9-]*)+$/;
+const ANDROID_PACKAGE_PATTERN =
+  /^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/;
+const DEEP_LINK_SCHEME_PATTERN = /^[A-Za-z][A-Za-z0-9+.-]*$/;
 
 function isValidEasProjectId(projectId) {
   return (
@@ -98,6 +103,38 @@ function compactIdentifier(value) {
   return value.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
 }
 
+function validateExpoSlug(slug) {
+  if (slug.length > 50 || !EXPO_SLUG_PATTERN.test(slug)) {
+    throw new Error(
+      'Expo slug must be 1-50 lowercase letters or numbers separated by single hyphens.',
+    );
+  }
+}
+
+function validateIosBundleIdentifier(identifier) {
+  if (!IOS_BUNDLE_IDENTIFIER_PATTERN.test(identifier)) {
+    throw new Error(
+      'iOS bundle identifier must be dot-separated segments beginning with a letter and containing only letters, numbers, or hyphens.',
+    );
+  }
+}
+
+function validateAndroidPackage(packageName) {
+  if (!ANDROID_PACKAGE_PATTERN.test(packageName)) {
+    throw new Error(
+      'Android package must be dot-separated segments beginning with a letter and containing only letters, numbers, or underscores.',
+    );
+  }
+}
+
+function validateDeepLinkScheme(scheme) {
+  if (!DEEP_LINK_SCHEME_PATTERN.test(scheme)) {
+    throw new Error(
+      'Deep-link scheme must start with a letter and contain only letters, numbers, "+", ".", or "-".',
+    );
+  }
+}
+
 function updateJson(filePath, update) {
   const document = JSON.parse(fs.readFileSync(filePath, 'utf8'));
   update(document);
@@ -105,7 +142,11 @@ function updateJson(filePath, update) {
 }
 
 function renameDependency(dependencies, oldName, newName) {
-  if (!dependencies || !Object.hasOwn(dependencies, oldName)) {
+  if (
+    !dependencies ||
+    oldName === newName ||
+    !Object.hasOwn(dependencies, oldName)
+  ) {
     return;
   }
 
@@ -140,6 +181,16 @@ function renamePackageReferences(packageInfo, oldName, newName) {
 }
 
 function updatePackageNames(packageName, sharedTypesName) {
+  const sharedTypesPackage = JSON.parse(
+    fs.readFileSync(sharedTypesPackagePath, 'utf8'),
+  );
+  const oldSharedTypesName = sharedTypesPackage.name;
+  if (typeof oldSharedTypesName !== 'string' || !oldSharedTypesName) {
+    throw new Error(
+      'libs/shared-types/package.json must define a package name before initialization.',
+    );
+  }
+
   updateJson(rootPackagePath, (packageJson) => {
     packageJson.name = packageName;
   });
@@ -153,7 +204,7 @@ function updatePackageNames(packageName, sharedTypesName) {
     ]) {
       renameDependency(
         packageJson[dependencyType],
-        templateSharedTypesName,
+        oldSharedTypesName,
         sharedTypesName,
       );
     }
@@ -167,14 +218,15 @@ function updatePackageNames(packageName, sharedTypesName) {
     lockfile.name = packageName;
     lockfile.packages[''].name = packageName;
 
-    const oldSharedTypesEntry =
-      lockfile.packages['node_modules/@expo-50sdk-template/shared-types'];
-    if (oldSharedTypesEntry) {
-      delete lockfile.packages[
-        'node_modules/@expo-50sdk-template/shared-types'
-      ];
-      lockfile.packages[`node_modules/${sharedTypesName}`] =
-        oldSharedTypesEntry;
+    const oldSharedTypesEntryName = `node_modules/${oldSharedTypesName}`;
+    const newSharedTypesEntryName = `node_modules/${sharedTypesName}`;
+    const oldSharedTypesEntry = lockfile.packages[oldSharedTypesEntryName];
+    if (
+      oldSharedTypesEntry &&
+      oldSharedTypesEntryName !== newSharedTypesEntryName
+    ) {
+      delete lockfile.packages[oldSharedTypesEntryName];
+      lockfile.packages[newSharedTypesEntryName] = oldSharedTypesEntry;
     }
 
     const lockfilePackageInfos = [
@@ -182,16 +234,12 @@ function updatePackageNames(packageName, sharedTypesName) {
       ...Object.values(lockfile.dependencies ?? {}),
     ];
     for (const packageInfo of lockfilePackageInfos) {
-      renamePackageReferences(
-        packageInfo,
-        templateSharedTypesName,
-        sharedTypesName,
-      );
+      renamePackageReferences(packageInfo, oldSharedTypesName, sharedTypesName);
     }
 
     renameDependency(
       lockfile.dependencies,
-      templateSharedTypesName,
+      oldSharedTypesName,
       sharedTypesName,
     );
   });
@@ -200,7 +248,7 @@ function updatePackageNames(packageName, sharedTypesName) {
     const contents = fs.readFileSync(filePath, 'utf8');
     fs.writeFileSync(
       filePath,
-      contents.replaceAll(templateSharedTypesName, sharedTypesName),
+      contents.replaceAll(oldSharedTypesName, sharedTypesName),
       'utf8',
     );
   }
@@ -227,40 +275,64 @@ async function askRequired(prompt, label, defaultValue) {
 }
 
 function normalizeServiceUrl(value, label) {
-  const normalizedValue = value.trim().replace(/\/+$/, '');
+  const normalizedValue = value.trim();
   let url;
   try {
     url = new URL(normalizedValue);
   } catch {
-    throw new Error(`${label} must be an absolute HTTP or HTTPS URL.`);
+    throw new Error(
+      `${label} must be an absolute HTTP or HTTPS URL without credentials, a query, or a fragment.`,
+    );
   }
 
-  if (!['http:', 'https:'].includes(url.protocol) || !url.hostname) {
-    throw new Error(`${label} must be an absolute HTTP or HTTPS URL.`);
+  if (
+    !['http:', 'https:'].includes(url.protocol) ||
+    !url.hostname ||
+    url.username ||
+    url.password ||
+    normalizedValue.includes('?') ||
+    normalizedValue.includes('#')
+  ) {
+    throw new Error(
+      `${label} must be an absolute HTTP or HTTPS URL without credentials, a query, or a fragment.`,
+    );
   }
 
-  return normalizedValue;
+  url.pathname = url.pathname.replace(/\/+$/, '') || '/';
+  return url.toString().replace(/\/+$/, '');
+}
+
+function createOAuthAudience(issuerUrl) {
+  const audience = new URL(issuerUrl);
+  const issuerPath = audience.pathname.replace(/\/+$/, '');
+  audience.pathname = `${issuerPath}/resources/api`;
+  return audience.toString().replace(/\/+$/, '');
 }
 
 async function main() {
   const rl = readline.createInterface({ input, output });
   try {
     const prompt = createPrompt(rl);
-    const defaultName =
-      path.basename(root) === 'expo-50sdk-template'
-        ? 'My Expo App'
-        : path.basename(root);
+    const appConfig = JSON.parse(fs.readFileSync(mobileAppConfigPath, 'utf8'));
+    const defaultName = appConfig.expo.name || 'My Expo App';
     const displayName = await prompt('Display name', defaultName);
     const slug = await prompt('Expo slug', slugify(displayName));
-    const identifier = compactIdentifier(slug);
-    const mongoName = slugify(slug) || 'app';
-    const sharedTypesName = `@${mongoName}/shared-types`;
+    validateExpoSlug(slug);
+    const compactSlug = compactIdentifier(slug);
+    const identifier = /^[a-z]/.test(compactSlug)
+      ? compactSlug
+      : `app${compactSlug}`;
+    const packageName = slug;
+    const sharedTypesName = `@${packageName}/shared-types`;
     const bundleIdentifier = await prompt(
       'iOS bundle identifier',
       `com.${identifier}`,
     );
+    validateIosBundleIdentifier(bundleIdentifier);
     const androidPackage = await prompt('Android package', bundleIdentifier);
+    validateAndroidPackage(androidPackage);
     const scheme = await prompt('Deep-link scheme', identifier);
+    validateDeepLinkScheme(scheme);
     const easConfig = JSON.parse(fs.readFileSync(easConfigPath, 'utf8'));
     for (const profileName of ['preview', 'production']) {
       if (!easConfig.build?.[profileName]) {
@@ -287,8 +359,7 @@ async function main() {
       ),
       'OAuth/OIDC issuer URL',
     );
-    const normalizedIssuerUrl = issuerUrl.replace(/\/+$/, '');
-    const audience = `${normalizedIssuerUrl}/resources/api`;
+    const audience = createOAuthAudience(issuerUrl);
 
     updateJson(mobileAppConfigPath, (config) => {
       config.expo.name = displayName;
@@ -302,7 +373,7 @@ async function main() {
       }
     });
 
-    updatePackageNames(mongoName, sharedTypesName);
+    updatePackageNames(packageName, sharedTypesName);
 
     updateJson(easConfigPath, (config) => {
       for (const profileName of ['preview', 'production']) {
@@ -310,7 +381,7 @@ async function main() {
           ...config.build[profileName].env,
           EXPO_PUBLIC_ENV: 'production',
           EXPO_PUBLIC_API_URL: apiUrl,
-          EXPO_PUBLIC_IDP_URL: normalizedIssuerUrl,
+          EXPO_PUBLIC_IDP_URL: issuerUrl,
           EXPO_PUBLIC_OAUTH_AUDIENCE: audience,
           EXPO_PUBLIC_OAUTH_SCHEME: scheme,
         };

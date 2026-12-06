@@ -152,6 +152,8 @@ no local API environment file. It also synchronizes the API audience and
 OAuth callback scheme in both EAS profiles. Local API, OAuth, and Expo settings
 are defined in `AppHost/Program.cs`; production credentials and other secrets
 must still be supplied through deployment configuration.
+You can rerun `npm run init` to revise these settings; an existing valid EAS
+project ID is retained.
 
 Start the API, Expo, and MongoDB together:
 
