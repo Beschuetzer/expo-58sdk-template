@@ -1,4 +1,4 @@
-import type { NotificationTarget } from '@expo-50sdk-template/shared-types';
+import type { NotificationTarget } from '@expo-58sdk-template/shared-types';
 
 export const MAX_EXPO_PUSH_BATCH_SIZE = 100;
 

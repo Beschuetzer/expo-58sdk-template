@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
 
-const templateSharedTypesName = '@expo-50sdk-template/shared-types';
+const templateSharedTypesName = '@expo-58sdk-template/shared-types';
 const projectId = '00000000-0000-0000-0000-000000000001';
 const referenceFiles = [
   'AGENTS.md',

@@ -1,4 +1,4 @@
-import { createLogger, parseLogLevel } from '@expo-50sdk-template/logging';
+import { createLogger, parseLogLevel } from '@expo-58sdk-template/logging';
 import { PrismaClient } from '@prisma/client';
 
 import { seedExamples } from './seed-examples';

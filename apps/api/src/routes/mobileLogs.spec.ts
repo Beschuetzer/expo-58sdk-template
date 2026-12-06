@@ -1,7 +1,7 @@
 import type {
   MobileLogBatchRequest,
   MobileLogBatchResponse,
-} from '@expo-50sdk-template/shared-types';
+} from '@expo-58sdk-template/shared-types';
 import type { RequestHandler } from 'express';
 import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';

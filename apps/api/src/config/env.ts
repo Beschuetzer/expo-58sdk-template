@@ -1,4 +1,4 @@
-import { parseLogLevel, type LogLevel } from '@expo-50sdk-template/logging';
+import { parseLogLevel, type LogLevel } from '@expo-58sdk-template/logging';
 
 export interface ApiConfig {
   environment: string;

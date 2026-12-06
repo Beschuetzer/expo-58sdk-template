@@ -2,8 +2,8 @@
   "name": "api",
   "private": true,
   "dependencies": {
-    "@expo-50sdk-template/logging": "*",
-    "@expo-50sdk-template/shared-types": "*"
+    "@expo-58sdk-template/logging": "*",
+    "@expo-58sdk-template/shared-types": "*"
   },
   "scripts": {
     "start:dev": "node --import tsx --watch src/main.ts",

@@ -124,7 +124,7 @@ export function createOtlpLogSink(options: OtlpLogSinkOptions): OtlpLogSink {
     }),
     processors: [processor],
   });
-  const logger = loggerProvider.getLogger('@expo-50sdk-template/logging');
+  const logger = loggerProvider.getLogger('@expo-58sdk-template/logging');
 
   return {
     emit(entry) {

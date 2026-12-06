@@ -4,8 +4,8 @@ import {
   parseLogLevel,
   type LogFields,
   type LogLevel,
-} from '@expo-50sdk-template/logging';
-import type { MobileLogLevel } from '@expo-50sdk-template/shared-types';
+} from '@expo-58sdk-template/logging';
+import type { MobileLogLevel } from '@expo-58sdk-template/shared-types';
 
 const otlpEndpoint =
   process.env.NODE_ENV === 'development'
