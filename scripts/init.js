@@ -141,6 +141,26 @@ function updateJson(filePath, update) {
   fs.writeFileSync(filePath, `${JSON.stringify(document, null, 2)}\n`, 'utf8');
 }
 
+function findSolutionFile() {
+  const solutionFiles = fs
+    .readdirSync(root)
+    .filter((fileName) => fileName.toLowerCase().endsWith('.slnx'));
+  if (solutionFiles.length !== 1) {
+    throw new Error(
+      `Expected exactly one .slnx solution file in the project root, found ${solutionFiles.length}.`,
+    );
+  }
+
+  return path.join(root, solutionFiles[0]);
+}
+
+function renameSolutionFile(solutionFilePath, slug) {
+  const newSolutionPath = path.join(root, `${slug}.slnx`);
+  if (solutionFilePath !== newSolutionPath) {
+    fs.renameSync(solutionFilePath, newSolutionPath);
+  }
+}
+
 function renameDependency(dependencies, oldName, newName) {
   if (
     !dependencies ||
@@ -360,6 +380,7 @@ async function main() {
       'OAuth/OIDC issuer URL',
     );
     const audience = createOAuthAudience(issuerUrl);
+    const solutionFilePath = findSolutionFile();
 
     updateJson(mobileAppConfigPath, (config) => {
       config.expo.name = displayName;
@@ -390,6 +411,7 @@ async function main() {
 
     rl.close();
     const easProjectId = ensureEasProject();
+    renameSolutionFile(solutionFilePath, slug);
 
     console.log('\nInitialized mobile deployment configuration.');
     console.log(`- Expo slug: ${slug}`);

@@ -6,6 +6,7 @@ const path = require('node:path');
 const { test } = require('node:test');
 
 const templateSharedTypesName = '@expo-58sdk-template/shared-types';
+const templateSolutionFileName = 'ExpoSDK58Template.slnx';
 const projectId = '00000000-0000-0000-0000-000000000001';
 const referenceFiles = [
   'AGENTS.md',
@@ -25,6 +26,7 @@ const trackedFiles = [
   'apps/mobile/app.json',
   'apps/mobile/eas.json',
   'libs/shared-types/package.json',
+  templateSolutionFileName,
 ];
 
 function writeJson(root, relativePath, document) {
@@ -119,6 +121,7 @@ function createFixture(t) {
       production: { env: {} },
     },
   });
+  writeText(root, templateSolutionFileName, '<Solution />\n');
 
   for (const relativePath of referenceFiles) {
     if (
@@ -195,6 +198,14 @@ test('reruns update the shared-types package and references consistently', (t) =
     'https://identity.example.test/tenant/',
   ]);
   assert.equal(firstRun.status, 0, `${firstRun.stdout}\n${firstRun.stderr}`);
+  assert.ok(
+    fs.existsSync(path.join(fixture.root, 'first-app.slnx')),
+    'solution file should be renamed to the first Expo slug',
+  );
+  assert.ok(
+    !fs.existsSync(path.join(fixture.root, templateSolutionFileName)),
+    'template solution filename should be removed',
+  );
 
   const secondRun = runInit(fixture, [
     'Second App',
@@ -237,6 +248,14 @@ test('reruns update the shared-types package and references consistently', (t) =
   );
   assert.equal(appConfig.expo.name, 'Second App');
   assert.equal(appConfig.expo.slug, 'second-app');
+  assert.ok(
+    fs.existsSync(path.join(fixture.root, 'second-app.slnx')),
+    'solution file should be renamed to the current Expo slug on reruns',
+  );
+  assert.ok(
+    !fs.existsSync(path.join(fixture.root, 'first-app.slnx')),
+    'the previous solution filename should be removed on reruns',
+  );
 
   for (const profileName of ['preview', 'production']) {
     const env = easConfig.build[profileName].env;
