@@ -1,12 +1,23 @@
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import {
+  GluestackUIProvider,
+  ThemeAwareAppUiProvider,
+} from 'theme-aware-expo-58';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useCallback, useEffect, type ReactNode } from 'react';
 import 'react-native-reanimated';
 
 import { useColorScheme } from '@/components/useColorScheme';
-import { I18nProvider } from '@/utils/i18n';
-import { ThemeModeProvider } from '@/utils/theme';
+import {
+  getThemeAwareMessage,
+  I18nProvider,
+  useI18n,
+} from '@/utils/i18n';
+import { ThemeModeProvider, useThemeMode } from '@/utils/theme';
+
+import '../global.css';
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -42,11 +53,36 @@ export default function RootLayout() {
   }
 
   return (
-    <I18nProvider>
-      <ThemeModeProvider>
-        <RootLayoutNav />
-      </ThemeModeProvider>
-    </I18nProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <I18nProvider>
+        <ThemeModeProvider>
+          <AppUiProviders>
+            <RootLayoutNav />
+          </AppUiProviders>
+        </ThemeModeProvider>
+      </I18nProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+function AppUiProviders({ children }: { children: ReactNode }) {
+  const { colorScheme, mode, screenBackground } = useThemeMode();
+  const { locale } = useI18n();
+  const translate = useCallback(
+    (key: Parameters<typeof getThemeAwareMessage>[1], defaultValue: string) =>
+      getThemeAwareMessage(locale, key, defaultValue),
+    [locale],
+  );
+
+  return (
+    <ThemeAwareAppUiProvider
+      colorScheme={colorScheme}
+      locale={locale}
+      screenBackground={screenBackground}
+      translate={translate}
+    >
+      <GluestackUIProvider mode={mode}>{children}</GluestackUIProvider>
+    </ThemeAwareAppUiProvider>
   );
 }
 

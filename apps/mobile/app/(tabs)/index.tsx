@@ -1,17 +1,21 @@
 import { StyleSheet } from 'react-native';
+import { ThemeAwareScreen, ThemeAwareText } from 'theme-aware-expo-58';
 
-import { Text, View } from '@/components/Themed';
 import { useI18n } from '@/utils/i18n';
 
 export default function TabOneScreen() {
   const { t } = useI18n();
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>{t('home.title')}</Text>
-      <Text style={styles.description}>{t('home.description')}</Text>
-      <Text style={styles.description}>{t('home.accountSettings')}</Text>
-    </View>
+    <ThemeAwareScreen fillAvailableSpace style={styles.container}>
+      <ThemeAwareText style={styles.title}>{t('home.title')}</ThemeAwareText>
+      <ThemeAwareText style={styles.description}>
+        {t('home.description')}
+      </ThemeAwareText>
+      <ThemeAwareText style={styles.description}>
+        {t('home.accountSettings')}
+      </ThemeAwareText>
+    </ThemeAwareScreen>
   );
 }
 

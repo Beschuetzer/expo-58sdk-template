@@ -1,5 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
+  SCREEN_BACKGROUND_OPTIONS,
+  type ScreenBackgroundOption,
+} from 'theme-aware-expo-58';
+import {
   createContext,
   useCallback,
   useContext,
@@ -13,6 +17,8 @@ import { useColorScheme as useSystemColorScheme } from 'react-native';
 import Colors from '@/constants/Colors';
 
 const THEME_STORAGE_KEY = '@expo-58sdk-template/theme-mode';
+const SCREEN_BACKGROUND_STORAGE_KEY =
+  '@expo-58sdk-template/screen-background';
 
 export const themeModes = {
   system: 'System',
@@ -53,6 +59,8 @@ type ThemeContextValue = {
   mode: ThemeMode;
   modes: typeof themeModes;
   setMode: (mode: ThemeMode) => void;
+  screenBackground: ScreenBackgroundOption;
+  setScreenBackground: (background: ScreenBackgroundOption) => void;
 };
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
@@ -61,9 +69,17 @@ function isThemeMode(value: string | null): value is ThemeMode {
   return value === 'system' || value === 'light' || value === 'dark';
 }
 
+function isScreenBackground(
+  value: string | null,
+): value is ScreenBackgroundOption {
+  return value !== null && SCREEN_BACKGROUND_OPTIONS.some((item) => item === value);
+}
+
 export function ThemeModeProvider({ children }: { children: ReactNode }) {
   const systemColorScheme = useSystemColorScheme() ?? 'light';
   const [mode, setModeState] = useState<ThemeMode>('system');
+  const [screenBackground, setScreenBackgroundState] =
+    useState<ScreenBackgroundOption>('none');
 
   useEffect(() => {
     let isMounted = true;
@@ -83,6 +99,24 @@ export function ThemeModeProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    let isMounted = true;
+
+    AsyncStorage.getItem(SCREEN_BACKGROUND_STORAGE_KEY)
+      .then((storedBackground) => {
+        if (isMounted && isScreenBackground(storedBackground)) {
+          setScreenBackgroundState(storedBackground);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error('Unable to load the saved screen background.', error);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   const setMode = useCallback((nextMode: ThemeMode) => {
     setModeState(nextMode);
     AsyncStorage.setItem(THEME_STORAGE_KEY, nextMode).catch(
@@ -92,14 +126,28 @@ export function ThemeModeProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
+  const setScreenBackground = useCallback(
+    (nextBackground: ScreenBackgroundOption) => {
+      setScreenBackgroundState(nextBackground);
+      AsyncStorage.setItem(SCREEN_BACKGROUND_STORAGE_KEY, nextBackground).catch(
+        (error: unknown) => {
+          console.error('Unable to save the screen background.', error);
+        },
+      );
+    },
+    [],
+  );
+
   const value = useMemo(
     () => ({
       colorScheme: resolveColorScheme(mode, systemColorScheme),
       mode,
       modes: themeModes,
       setMode,
+      screenBackground,
+      setScreenBackground,
     }),
-    [mode, setMode, systemColorScheme],
+    [mode, screenBackground, setMode, setScreenBackground, systemColorScheme],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
@@ -117,6 +165,10 @@ export function useThemeMode(): ThemeContextValue {
     modes: themeModes,
     setMode: () => {
       console.error('ThemeModeProvider is required to change the theme.');
+    },
+    screenBackground: 'none',
+    setScreenBackground: () => {
+      console.error('ThemeModeProvider is required to change the screen background.');
     },
   };
 }

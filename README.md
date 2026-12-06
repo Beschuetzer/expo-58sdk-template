@@ -17,10 +17,11 @@ For detailed repo instructions, see [AGENTS.md](AGENTS.md).
 
 ## Projects
 
-- `mobile`: Expo Router app in `apps/mobile`, using Expo SDK 58 and gluestack UI v1.
+- `mobile`: Expo Router app in `apps/mobile`, using Expo SDK 58, NativeWind v4, and Gluestack UI v5.
 - `api`: Express-based OAuth2 resource server in `apps/api`.
 - `shared-types`: source-only TypeScript contracts in `libs/shared-types`, consumed by both apps.
 - `logging`: cross-platform structured logger in `libs/logging`, consumed by both apps.
+- `theme-aware-expo-58`: reusable, theme-aware mobile components in `libs/theme-aware-expo-58`, consumed by the mobile app.
 
 The API currently exposes public `GET /health` and protected `GET /api/v1/me`
 on port `4200`.
@@ -88,8 +89,9 @@ Mobile code is organized by responsibility:
 - `app`: Expo Router screens and navigation composition.
 - `features`: product capabilities with their API functions, query hooks, and feature tests.
 - `components`: reusable UI, domain-independent hooks, and shared services.
-- `components/ui`: theme-aware primitives such as `ThemeAwareSurface`,
-  `ThemeAwareText`, and `ThemeAwareHeading`.
+- `libs/theme-aware-expo-58`: reusable Gluestack UI v5 components and theme
+  helpers. The app's root layout connects the library providers to the saved
+  theme mode and locale.
 - `state`: Redux slices for client state and the shared TanStack Query client configuration.
 - `utils`: cross-cutting concerns such as internationalization, theme resolution, storage, and platform helpers.
 
@@ -115,6 +117,8 @@ versioned.
 The home screen provides a neutral landing page, and the Settings screen
 demonstrates persisted app preferences. Add product-specific screens and logic
 under `apps/mobile/features/<feature>` and compose navigation with Expo Router.
+NativeWind scans both the app and `libs/theme-aware-expo-58/src`; import shared
+UI components from `theme-aware-expo-58`.
 
 Redux DevTools are enabled in development through
 `redux-devtools-expo-dev-plugin@2.0.0`, which supports Expo SDK 58. After starting the mobile app, press `Shift+M` in the

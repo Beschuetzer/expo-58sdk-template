@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLocales } from 'expo-localization';
+import type { ThemeAwareTranslationKey } from 'theme-aware-expo-58';
 import {
   createContext,
   useCallback,
@@ -62,6 +63,9 @@ export const messages = {
     'settings.title': 'Settings',
     'settings.theme': 'Appearance',
     'settings.themeDescription': 'Choose how the app looks.',
+    'settings.screenBackground': 'Screen background',
+    'settings.screenBackgroundDescription':
+      'Choose a background style for app screens.',
     'settings.language': 'Language',
     'settings.languageDescription': 'Choose the language used in the app.',
     'settings.preferenceSaveFailed':
@@ -69,6 +73,11 @@ export const messages = {
     'theme.system': 'System',
     'theme.light': 'Light',
     'theme.dark': 'Dark',
+    'screenBackground.none': 'None',
+    'screenBackground.color': 'Solid color',
+    'screenBackground.default': 'Botanical',
+    'screenBackground.futuristic': 'Futuristic',
+    'screenBackground.classic': 'Classic',
     'provider.apple': 'Apple',
     'provider.discord': 'Discord',
     'provider.facebook': 'Facebook',
@@ -125,6 +134,9 @@ export const messages = {
     'settings.title': 'Ajustes',
     'settings.theme': 'Apariencia',
     'settings.themeDescription': 'Elige el aspecto de la aplicación.',
+    'settings.screenBackground': 'Fondo de pantalla',
+    'settings.screenBackgroundDescription':
+      'Elige un estilo de fondo para las pantallas.',
     'settings.language': 'Idioma',
     'settings.languageDescription':
       'Elige el idioma que se usa en la aplicación.',
@@ -133,6 +145,11 @@ export const messages = {
     'theme.system': 'Sistema',
     'theme.light': 'Claro',
     'theme.dark': 'Oscuro',
+    'screenBackground.none': 'Ninguno',
+    'screenBackground.color': 'Color sólido',
+    'screenBackground.default': 'Botánico',
+    'screenBackground.futuristic': 'Futurista',
+    'screenBackground.classic': 'Clásico',
     'provider.apple': 'Apple',
     'provider.discord': 'Discord',
     'provider.facebook': 'Facebook',
@@ -189,6 +206,9 @@ export const messages = {
     'settings.title': 'Einstellungen',
     'settings.theme': 'Darstellung',
     'settings.themeDescription': 'Wähle das Erscheinungsbild der App.',
+    'settings.screenBackground': 'Bildschirmhintergrund',
+    'settings.screenBackgroundDescription':
+      'Wähle einen Hintergrundstil für die App-Bildschirme.',
     'settings.language': 'Sprache',
     'settings.languageDescription': 'Wähle die Sprache der App.',
     'settings.preferenceSaveFailed':
@@ -196,6 +216,11 @@ export const messages = {
     'theme.system': 'System',
     'theme.light': 'Hell',
     'theme.dark': 'Dunkel',
+    'screenBackground.none': 'Keiner',
+    'screenBackground.color': 'Einfarbig',
+    'screenBackground.default': 'Botanisch',
+    'screenBackground.futuristic': 'Futuristisch',
+    'screenBackground.classic': 'Klassisch',
     'provider.apple': 'Apple',
     'provider.discord': 'Discord',
     'provider.facebook': 'Facebook',
@@ -236,6 +261,18 @@ export function getDeviceLocale(
 
 export function getMessage(locale: Locale, key: TranslationKey): string {
   return messages[locale][key];
+}
+
+function isTranslationKey(key: string): key is TranslationKey {
+  return Object.prototype.hasOwnProperty.call(messages.en, key);
+}
+
+export function getThemeAwareMessage(
+  locale: Locale,
+  key: ThemeAwareTranslationKey,
+  defaultValue: string,
+): string {
+  return isTranslationKey(key) ? messages[locale][key] : defaultValue;
 }
 
 export function I18nProvider({ children }: { children: ReactNode }) {

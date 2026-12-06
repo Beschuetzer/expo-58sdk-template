@@ -1,17 +1,30 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import {
+  SCREEN_BACKGROUND_OPTIONS,
+  ThemeAwareScreen,
+  ThemeAwareText,
+  type ScreenBackgroundOption,
+} from 'theme-aware-expo-58';
 
-import { Text } from '@/components/Themed';
 import Colors from '@/constants/Colors';
 import { useI18n, type Locale } from '@/utils/i18n';
 import { useThemeMode, type ThemeMode } from '@/utils/theme';
 
 const availableThemeModes: ThemeMode[] = ['system', 'light', 'dark'];
 const availableLocales: Locale[] = ['en', 'es', 'de'];
+const availableScreenBackgrounds: readonly ScreenBackgroundOption[] =
+  SCREEN_BACKGROUND_OPTIONS;
 
 export default function SettingsScreen() {
   const { locale, locales, setLocale, t } = useI18n();
-  const { colorScheme, mode, setMode } = useThemeMode();
+  const {
+    colorScheme,
+    mode,
+    screenBackground,
+    setMode,
+    setScreenBackground,
+  } = useThemeMode();
   const [preferenceError, setPreferenceError] = useState(false);
   const colors = Colors[colorScheme];
 
@@ -23,14 +36,24 @@ export default function SettingsScreen() {
     setPreferenceError(false);
     setLocale(nextLocale);
   };
+  const selectScreenBackground = (
+    nextBackground: ScreenBackgroundOption,
+  ) => {
+    setPreferenceError(false);
+    setScreenBackground(nextBackground);
+  };
 
   return (
-    <ScrollView
-      contentContainerStyle={[styles.container, { backgroundColor: colors.background }]}
-    >
-      <Text style={styles.title}>{t('settings.title')}</Text>
-      <Text style={styles.description}>{t('settings.themeDescription')}</Text>
-      <Text style={styles.sectionTitle}>{t('settings.theme')}</Text>
+    <ThemeAwareScreen fillAvailableSpace style={styles.container}>
+      <ThemeAwareText style={styles.title}>
+        {t('settings.title')}
+      </ThemeAwareText>
+      <ThemeAwareText style={styles.description}>
+        {t('settings.themeDescription')}
+      </ThemeAwareText>
+      <ThemeAwareText style={styles.sectionTitle}>
+        {t('settings.theme')}
+      </ThemeAwareText>
       <View style={styles.options}>
         {availableThemeModes.map((availableMode) => {
           const isSelected = mode === availableMode;
@@ -48,21 +71,61 @@ export default function SettingsScreen() {
                 },
               ]}
             >
-              <Text
+              <ThemeAwareText
                 style={[
                   styles.optionText,
                   isSelected && styles.selectedOptionText,
                 ]}
               >
                 {t(`theme.${availableMode}`)}
-              </Text>
+              </ThemeAwareText>
             </Pressable>
           );
         })}
       </View>
 
-      <Text style={styles.description}>{t('settings.languageDescription')}</Text>
-      <Text style={styles.sectionTitle}>{t('settings.language')}</Text>
+      <ThemeAwareText style={styles.description}>
+        {t('settings.screenBackgroundDescription')}
+      </ThemeAwareText>
+      <ThemeAwareText style={styles.sectionTitle}>
+        {t('settings.screenBackground')}
+      </ThemeAwareText>
+      <View style={styles.options}>
+        {availableScreenBackgrounds.map((background) => {
+          const isSelected = screenBackground === background;
+          return (
+            <Pressable
+              key={background}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected }}
+              onPress={() => selectScreenBackground(background)}
+              style={[
+                styles.option,
+                {
+                  backgroundColor: isSelected ? colors.tint : colors.background,
+                  borderColor: colors.tint,
+                },
+              ]}
+            >
+              <ThemeAwareText
+                style={[
+                  styles.optionText,
+                  isSelected && styles.selectedOptionText,
+                ]}
+              >
+                {t(`screenBackground.${background}`)}
+              </ThemeAwareText>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <ThemeAwareText style={styles.description}>
+        {t('settings.languageDescription')}
+      </ThemeAwareText>
+      <ThemeAwareText style={styles.sectionTitle}>
+        {t('settings.language')}
+      </ThemeAwareText>
       <View style={styles.options}>
         {availableLocales.map((availableLocale) => {
           const isSelected = locale === availableLocale;
@@ -80,24 +143,24 @@ export default function SettingsScreen() {
                 },
               ]}
             >
-              <Text
+              <ThemeAwareText
                 style={[
                   styles.optionText,
                   isSelected && styles.selectedOptionText,
                 ]}
               >
                 {locales[availableLocale]}
-              </Text>
+              </ThemeAwareText>
             </Pressable>
           );
         })}
       </View>
       {preferenceError ? (
-        <Text accessibilityRole="alert" style={styles.error}>
+        <ThemeAwareText accessibilityRole="alert" style={styles.error}>
           {t('settings.preferenceSaveFailed')}
-        </Text>
+        </ThemeAwareText>
       ) : null}
-    </ScrollView>
+    </ThemeAwareScreen>
   );
 }
 
