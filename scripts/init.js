@@ -6,8 +6,10 @@ const { stdin: input, stdout: output } = require('node:process');
 const readline = require('node:readline/promises');
 
 const root = path.resolve(__dirname, '..');
+const appHostRoot = path.join(root, 'AppHost');
 const rootPackagePath = path.join(root, 'package.json');
 const lockfilePath = path.join(root, 'package-lock.json');
+const aspireConfigPath = path.join(appHostRoot, 'aspire.config.json');
 const sharedTypesPackagePath = path.join(
   root,
   'libs',
@@ -154,11 +156,70 @@ function findSolutionFile() {
   return path.join(root, solutionFiles[0]);
 }
 
+function findAppHostProjectFile(solutionFilePath) {
+  const projectFiles = fs
+    .readdirSync(appHostRoot)
+    .filter((fileName) => fileName.toLowerCase().endsWith('.apphost.csproj'));
+  if (projectFiles.length !== 1) {
+    throw new Error(
+      `Expected exactly one AppHost .csproj file, found ${projectFiles.length}.`,
+    );
+  }
+
+  const projectFileName = projectFiles[0];
+  const solutionProjectReference = `AppHost/${projectFileName}`;
+  const solutionContents = fs.readFileSync(solutionFilePath, 'utf8');
+  if (!solutionContents.includes(solutionProjectReference)) {
+    throw new Error(
+      `The solution file must reference ${solutionProjectReference}.`,
+    );
+  }
+
+  const aspireConfig = JSON.parse(
+    fs.readFileSync(aspireConfigPath, 'utf8'),
+  );
+  if (aspireConfig.appHost?.path !== projectFileName) {
+    throw new Error(
+      `AppHost/aspire.config.json must reference ${projectFileName}.`,
+    );
+  }
+
+  return {
+    fileName: projectFileName,
+    filePath: path.join(appHostRoot, projectFileName),
+    solutionContents,
+    solutionProjectReference,
+  };
+}
+
 function renameSolutionFile(solutionFilePath, slug) {
   const newSolutionPath = path.join(root, `${slug}.slnx`);
   if (solutionFilePath !== newSolutionPath) {
     fs.renameSync(solutionFilePath, newSolutionPath);
   }
+}
+
+function renameAppHostProjectFile(appHostProject, solutionFilePath, slug) {
+  const newProjectFileName = `${slug}.AppHost.csproj`;
+  if (appHostProject.fileName === newProjectFileName) {
+    return;
+  }
+
+  fs.renameSync(
+    appHostProject.filePath,
+    path.join(appHostRoot, newProjectFileName),
+  );
+  fs.writeFileSync(
+    solutionFilePath,
+    appHostProject.solutionContents.replaceAll(
+      appHostProject.solutionProjectReference,
+      `AppHost/${newProjectFileName}`,
+    ),
+    'utf8',
+  );
+  updateJson(aspireConfigPath, (config) => {
+    config.appHost.path = newProjectFileName;
+  });
 }
 
 function renameDependency(dependencies, oldName, newName) {
@@ -381,6 +442,7 @@ async function main() {
     );
     const audience = createOAuthAudience(issuerUrl);
     const solutionFilePath = findSolutionFile();
+    const appHostProject = findAppHostProjectFile(solutionFilePath);
 
     updateJson(mobileAppConfigPath, (config) => {
       config.expo.name = displayName;
@@ -411,6 +473,7 @@ async function main() {
 
     rl.close();
     const easProjectId = ensureEasProject();
+    renameAppHostProjectFile(appHostProject, solutionFilePath, slug);
     renameSolutionFile(solutionFilePath, slug);
 
     console.log('\nInitialized mobile deployment configuration.');

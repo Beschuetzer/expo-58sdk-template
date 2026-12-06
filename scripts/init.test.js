@@ -7,6 +7,7 @@ const { test } = require('node:test');
 
 const templateSharedTypesName = '@expo-58sdk-template/shared-types';
 const templateSolutionFileName = 'ExpoSDK58Template.slnx';
+const templateAppHostProjectFileName = 'ExpoSDK58Template.AppHost.csproj';
 const projectId = '00000000-0000-0000-0000-000000000001';
 const referenceFiles = [
   'AGENTS.md',
@@ -27,6 +28,8 @@ const trackedFiles = [
   'apps/mobile/eas.json',
   'libs/shared-types/package.json',
   templateSolutionFileName,
+  'AppHost/aspire.config.json',
+  `AppHost/${templateAppHostProjectFileName}`,
 ];
 
 function writeJson(root, relativePath, document) {
@@ -121,7 +124,21 @@ function createFixture(t) {
       production: { env: {} },
     },
   });
-  writeText(root, templateSolutionFileName, '<Solution />\n');
+  writeJson(root, 'AppHost/aspire.config.json', {
+    appHost: {
+      path: templateAppHostProjectFileName,
+    },
+  });
+  writeText(
+    root,
+    `AppHost/${templateAppHostProjectFileName}`,
+    '<Project />\n',
+  );
+  writeText(
+    root,
+    templateSolutionFileName,
+    `<Solution>\n  <Project Path="AppHost/${templateAppHostProjectFileName}" />\n</Solution>\n`,
+  );
 
   for (const relativePath of referenceFiles) {
     if (
@@ -206,6 +223,28 @@ test('reruns update the shared-types package and references consistently', (t) =
     !fs.existsSync(path.join(fixture.root, templateSolutionFileName)),
     'template solution filename should be removed',
   );
+  assert.ok(
+    fs.existsSync(
+      path.join(fixture.root, 'AppHost', 'first-app.AppHost.csproj'),
+    ),
+    'AppHost project file should be renamed to the first Expo slug',
+  );
+  assert.ok(
+    !fs.existsSync(
+      path.join(fixture.root, 'AppHost', templateAppHostProjectFileName),
+    ),
+    'template AppHost project filename should be removed',
+  );
+  assert.equal(
+    readJson(fixture, 'AppHost/aspire.config.json').appHost.path,
+    'first-app.AppHost.csproj',
+  );
+  assert.ok(
+    fs
+      .readFileSync(path.join(fixture.root, 'first-app.slnx'), 'utf8')
+      .includes('AppHost/first-app.AppHost.csproj'),
+    'solution project reference should use the renamed AppHost file',
+  );
 
   const secondRun = runInit(fixture, [
     'Second App',
@@ -228,6 +267,11 @@ test('reruns update the shared-types package and references consistently', (t) =
   const lockfile = readJson(fixture, 'package-lock.json');
   const appConfig = readJson(fixture, 'apps/mobile/app.json');
   const easConfig = readJson(fixture, 'apps/mobile/eas.json');
+  const aspireConfig = readJson(fixture, 'AppHost/aspire.config.json');
+  const solutionContents = fs.readFileSync(
+    path.join(fixture.root, 'second-app.slnx'),
+    'utf8',
+  );
 
   assert.equal(rootPackage.name, 'second-app');
   assert.equal(apiPackage.dependencies[newSharedTypesName], '*');
@@ -255,6 +299,27 @@ test('reruns update the shared-types package and references consistently', (t) =
   assert.ok(
     !fs.existsSync(path.join(fixture.root, 'first-app.slnx')),
     'the previous solution filename should be removed on reruns',
+  );
+  assert.ok(
+    fs.existsSync(
+      path.join(fixture.root, 'AppHost', 'second-app.AppHost.csproj'),
+    ),
+    'AppHost project file should be renamed to the current Expo slug on reruns',
+  );
+  assert.ok(
+    !fs.existsSync(
+      path.join(fixture.root, 'AppHost', 'first-app.AppHost.csproj'),
+    ),
+    'the previous AppHost project filename should be removed on reruns',
+  );
+  assert.equal(aspireConfig.appHost.path, 'second-app.AppHost.csproj');
+  assert.ok(
+    solutionContents.includes('AppHost/second-app.AppHost.csproj'),
+    'solution project reference should use the current AppHost filename',
+  );
+  assert.ok(
+    !solutionContents.includes('AppHost/first-app.AppHost.csproj'),
+    'solution project reference should not retain the previous AppHost filename',
   );
 
   for (const profileName of ['preview', 'production']) {
