@@ -15,6 +15,7 @@
     "build-and-submit:production:android": "npm run build-and-submit-production-android --workspace=mobile",
     "build": "npm run api:build",
     "dev": "dotnet run --project AppHost",
+    "web": "npm run web --workspace=mobile",
     "doctor": "npm run doctor --workspace=mobile",
     "deploy:all": "node scripts/deploy-all.mjs",
     "heroku:setup": "node scripts/setup-heroku.mjs",
