@@ -66,7 +66,7 @@ git clone --recurse-submodules <template-repo-url>
 Set-Location <template-directory>
 ```
 
-For an existing clone:
+The recursive clone initializes the submodule once; no separate initialization is needed. A plain `git clone` is also supported: `npm run init` automatically initializes the pinned submodule before prompting for project settings. To initialize it manually without running the project initializer, use:
 
 ```powershell
 git submodule update --init --recursive

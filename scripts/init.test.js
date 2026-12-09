@@ -154,7 +154,7 @@ function createFixture(t) {
   return { root };
 }
 
-function runInit(fixture, answers) {
+function runInit(fixture, answers, env = process.env) {
   return spawnSync(
     process.execPath,
     [path.join(fixture.root, 'scripts', 'init.js')],
@@ -163,8 +163,22 @@ function runInit(fixture, answers) {
       input: `${answers.join('\n')}\n`,
       encoding: 'utf8',
       timeout: 10000,
+      env,
     },
   );
+}
+
+function runGit(root, args, env = process.env) {
+  const result = spawnSync('git', args, {
+    cwd: root,
+    encoding: 'utf8',
+    env,
+  });
+  if (result.error) {
+    throw result.error;
+  }
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  return result.stdout.trim();
 }
 
 function readJson(fixture, relativePath) {
@@ -202,6 +216,91 @@ function assertRejectedBeforeWrites(t, answers, expectedMessage) {
   assert.ok(output.includes(expectedMessage), output);
   assertUnchanged(fixture, snapshot);
 }
+
+test('initializes the pinned submodule from a plain clone', (t) => {
+  const fixture = createFixture(t);
+  const identityRoot = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'expo-init-submodule-source-'),
+  );
+  const cloneRoot = path.join(
+    os.tmpdir(),
+    `expo-init-submodule-clone-${process.pid}-${Date.now()}`,
+  );
+  t.after(() => fs.rmSync(identityRoot, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(cloneRoot, { recursive: true, force: true }));
+
+  runGit(identityRoot, ['init', '--quiet']);
+  runGit(identityRoot, ['config', 'user.name', 'Init Test']);
+  runGit(identityRoot, ['config', 'user.email', 'init-test@example.test']);
+  writeText(identityRoot, 'README.md', 'Local identity test repository\n');
+  runGit(identityRoot, ['add', 'README.md']);
+  runGit(identityRoot, [
+    'commit',
+    '--quiet',
+    '-m',
+    'Create test identity repo',
+  ]);
+  runGit(identityRoot, ['branch', '-M', 'main']);
+  const identityCommit = runGit(identityRoot, ['rev-parse', 'HEAD']);
+
+  runGit(fixture.root, ['init', '--quiet']);
+  runGit(fixture.root, ['config', 'user.name', 'Init Test']);
+  runGit(fixture.root, ['config', 'user.email', 'init-test@example.test']);
+  runGit(fixture.root, ['add', '.']);
+  runGit(fixture.root, ['commit', '--quiet', '-m', 'Create test template']);
+  runGit(fixture.root, [
+    '-c',
+    'protocol.file.allow=always',
+    'submodule',
+    'add',
+    '--branch',
+    'main',
+    identityRoot,
+    'apps/identity-server',
+  ]);
+  runGit(fixture.root, ['commit', '--quiet', '-m', 'Add test submodule']);
+  runGit(os.tmpdir(), [
+    'clone',
+    '--quiet',
+    '--no-recurse-submodules',
+    fixture.root,
+    cloneRoot,
+  ]);
+
+  const submoduleEnvironment = {
+    ...process.env,
+    GIT_CONFIG_COUNT: '1',
+    GIT_CONFIG_KEY_0: 'protocol.file.allow',
+    GIT_CONFIG_VALUE_0: 'always',
+  };
+  const result = runInit(
+    { root: cloneRoot },
+    [
+      '',
+      'initialized-app',
+      'com.example.initializedapp',
+      'com.example.initializedapp',
+      'initializedapp',
+      'https://api.example.test',
+      'https://identity.example.test',
+    ],
+    submoduleEnvironment,
+  );
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  assert.equal(
+    runGit(path.join(cloneRoot, 'apps', 'identity-server'), [
+      'rev-parse',
+      'HEAD',
+    ]),
+    identityCommit,
+  );
+  assert.ok(
+    runGit(cloneRoot, ['submodule', 'status', '--recursive']).startsWith(
+      `${identityCommit} apps/identity-server`,
+    ),
+    'the submodule should be initialized at the pinned commit',
+  );
+});
 
 test('reruns update the shared-types package and references consistently', (t) => {
   const fixture = createFixture(t);

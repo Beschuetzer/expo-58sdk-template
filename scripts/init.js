@@ -137,6 +137,32 @@ function validateDeepLinkScheme(scheme) {
   }
 }
 
+function initializeSubmodules() {
+  const gitmodulesPath = path.join(root, '.gitmodules');
+  if (!fs.existsSync(gitmodulesPath)) {
+    return;
+  }
+
+  const result = spawnSync(
+    'git',
+    ['submodule', 'update', '--init', '--recursive'],
+    {
+      cwd: root,
+      stdio: 'inherit',
+    },
+  );
+  if (result.error) {
+    throw new Error(
+      `Unable to start Git submodule initialization: ${result.error.message}`,
+    );
+  }
+  if (result.status !== 0) {
+    throw new Error(
+      'Git submodule initialization failed. Run "git submodule update --init --recursive" from the repository root and retry.',
+    );
+  }
+}
+
 function updateJson(filePath, update) {
   const document = JSON.parse(fs.readFileSync(filePath, 'utf8'));
   update(document);
@@ -391,6 +417,7 @@ function createOAuthAudience(issuerUrl) {
 }
 
 async function main() {
+  initializeSubmodules();
   const rl = readline.createInterface({ input, output });
   try {
     const prompt = createPrompt(rl);

@@ -135,9 +135,16 @@ light and dark mode behavior stays consistent across screens.
 ## Local Development
 
 The separately maintained identity server is included at
-`apps\identity-server` as a Git submodule. Clone this repository with
-`git clone --recurse-submodules <template-repo-url>`, or initialize it in an
-existing clone with:
+`apps\identity-server` as a Git submodule. A recursive clone initializes it
+immediately:
+
+```powershell
+git clone --recurse-submodules <template-repo-url>
+```
+
+With a plain clone, `npm run init` initializes the pinned submodule before
+starting the project setup prompts. If you only want to initialize the
+submodule without running the project initializer, use:
 
 ```powershell
 git submodule update --init --recursive
