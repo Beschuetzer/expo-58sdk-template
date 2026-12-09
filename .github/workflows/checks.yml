@@ -44,7 +44,7 @@ jobs:
         run: npm run test --workspace=api
 
       - name: Run mobile tests with coverage
-        run: node -e "const config=require('./package.json').jest; delete config.setupFiles; require('jest').run(['--config',JSON.stringify(config),'--runInBand','--watchAll=false','--forceExit','--coverage']);"
+        run: npx jest --config package.json --runInBand --watchAll=false --forceExit --coverage
 
       - name: Enforce mobile coverage threshold
         run: |
