@@ -1,6 +1,6 @@
 # Set up a local identity server
 
-This guide describes the planned integration of the separately maintained OIDC identity-server repository with this template's local Aspire stack. The current AppHost does not start a local identity server and defaults to the hosted issuer. The identity-server already supports OIDC Authorization Code with S256 PKCE, email/password accounts, and startup-time client registration through `CLIENTS_JSON`; the missing work is to wire up the local service, register its development client, and make local email verification usable.
+This guide documents the integration of the separately maintained OIDC identity-server repository with this template's local Aspire stack. AppHost starts the local identity server by default when `AUTH_ISSUER_BASE_URL` is unset; `USE_LOCAL_IDENTITY_SERVER` can explicitly select local or hosted behavior. The identity server supports OIDC Authorization Code with S256 PKCE, email/password accounts, and startup-time client registration through `CLIENTS_JSON`. Local email verification remains pending until the corresponding identity-server changes are published and pinned.
 
 The chosen integration is a **Git submodule** at `apps\identity-server`. Keep the identity-server's history in its own repository; this template records the exact commit it pins. Do not copy or vendor the identity-server source into this repository. Update the pinned commit deliberately so clones remain reproducible. Update the readme to reflect this and how to manage the submodule.
 
@@ -10,7 +10,7 @@ Local development must use the same user-authentication protocol as production: 
 
 Register the Expo app as a **public native client** in the local identity server, with `authorization_code` and `refresh_token` grants, `response_types: ["code"]`, the exact app redirect URI, and `token_endpoint_auth_method: "none"`. It must have no client secret. The identity server loads these registrations from `CLIENTS_JSON` at startup; it does not dynamically register clients.
 
-Keep this development registration in the identity server's `.env.example` under `CLIENTS_JSON`; its client ID and redirect URI must match the Expo app configuration. Local startup should load `.env` first and use `.env.example` for missing values, so developer-specific `.env` settings take precedence.
+The identity-server repository should keep this development registration in `.env.example` under `CLIENTS_JSON`; its client ID and redirect URI must match the Expo app configuration. Standalone local startup should load `.env` first and use `.env.example` for missing values, so developer-specific `.env` settings take precedence. The identity-server commit currently pinned by this template does not yet include those settings; AppHost injects the required local configuration directly.
 
 `client_credentials` is a separate confidential server-to-server grant, not the mobile sign-in flow. The existing app and web/BFF authorization-code exchange use authorization-code and refresh-token grants, so local sign-in does not need a client-credentials client or secret. Add one only if a separate server-to-server integration is introduced.
 
@@ -20,14 +20,14 @@ External identity providers such as Google are not required for local email/pass
 
 Recorded from the current identity-server and template checkouts:
 
-- **Git source and access:** The identity-server origin is `https://github.com/Beschuetzer/identity-server.git`. Its current branch is `refactor/for-local-dev`, tracking `origin/refactor/for-local-dev`. This checkout has that remote-tracking branch; access for other developers and CI has not been verified. The current checks workflow checks out only the template and does not fetch submodules.
-- **Local run and database:** From the identity-server root, run `npm install` and `npm run dev` with Node.js `>=22.20.0`, npm, and Podman Desktop or a running Podman machine. With the checked-in `.env.example`, the dev script starts a `mongo:latest` container named `identity-server` on port `27017`, initializes replica set `rs0`, pushes the Prisma Mongo schema, then starts the server. The database URL is `mongodb://127.0.0.1:27017/identity_server`. New containers use the persistent Podman volume `identity-server-mongodb-data`. An existing container without replica-set support is left untouched and requires a deliberate backup/removal decision before startup can continue.
-- **Ports and endpoints:** The identity server defaults to port `3000`; liveness is `GET /health/live`, readiness is `GET /health/ready` (which checks storage), discovery is `/.well-known/openid-configuration`, and the current JWKS endpoint is `/jwks`. The existing Aspire stack already binds Grafana to host port `3000`, so the integrated stack must assign a different host port to one of them.
-- **Issuer and audience:** There is no fixed shared local issuer. The sample sets `DEV_AUTO_ISSUER=true`; `npm run dev` binds to `0.0.0.0` and uses `http://<selected-LAN-IPv4>:3000` when a LAN address is available, otherwise it falls back to another non-loopback IPv4 or `127.0.0.1`. Set `DEV_AUTO_ISSUER=false` to use the configured `ISSUER`. For each run, use the same actual issuer in API `AUTH_ISSUER_BASE_URL` and Expo `EXPO_PUBLIC_IDP_URL`. The identity server issues the API audience `<issuer>/resources/api`, which matches the AppHost and mobile defaults when no audience override is set. AppHost currently defaults to the hosted issuer, so local runs must override it.
-- **Client and OAuth settings:** The identity-server `.env.example` registers public client `client_expo_development` with `authorization_code` and `refresh_token`, `response_types: ["code"]`, scope `openid profile email offline_access`, and audience `<issuer>/resources/api`. The app scheme in [apps/mobile/app.json](./apps/mobile/app.json) is `com.example.expo58sdktemplate`; the sample registration uses `com.example.expo58sdktemplate://oauth/callback`. The current mobile source exposes the scheme but does not generate an authorization redirect URI, so confirm that callback when the PKCE authorization request is implemented. AppHost currently defaults to a different client ID and the scheme `expo`; for local runs set `AUTH_CLIENT_ID=client_expo_development` and `EXPO_PUBLIC_OAUTH_SCHEME=com.example.expo58sdktemplate`. The BFF token route forwards the caller-provided `redirect_uri`; no fixed web/BFF callback is configured, so register one only if that flow is in scope.
+- **Git source and access:** The identity-server origin is `https://github.com/Beschuetzer/identity-server.git`. The template pins commit `e9c4f5f13afc9e3e94146480ca489f1f5cfc7976` with `main` as the submodule update hint. The current checks workflow checks out only the template and does not fetch submodules.
+- **Local run and database:** The standalone identity-server command `npm run dev` requires Node.js `>=22.20.0`, npm, and Podman Desktop or a running Podman machine. When it uses the default database URL `mongodb://127.0.0.1:27017/identity_server`, the dev script starts a `mongo:latest` container named `identity-server` on port `27017`, initializes replica set `rs0`, pushes the Prisma Mongo schema, then starts the server. New containers use the persistent Podman volume `identity-server-mongodb-data`. An existing container without replica-set support is left untouched and requires a deliberate backup/removal decision before startup can continue. The Aspire integration supplies its own database URL and uses Aspire-managed MongoDB instead of this standalone container.
+- **Ports and endpoints:** The identity server defaults to port `3000`; liveness is `GET /health/live`, readiness is `GET /health/ready` (which checks storage), discovery is `/.well-known/openid-configuration`, and the current JWKS endpoint is `/jwks`. Aspire uses port `3100` for the identity server to avoid Grafana's port `3000`.
+- **Issuer and audience:** There is no fixed shared local issuer. Aspire binds the identity server on `0.0.0.0:3100` and supplies the same issuer to API `AUTH_ISSUER_BASE_URL` and Expo `EXPO_PUBLIC_IDP_URL`; the audience defaults to `<issuer>/resources/api`. Local identity starts by default when `AUTH_ISSUER_BASE_URL` and `USE_LOCAL_IDENTITY_SERVER` are unset. Configure a hosted issuer or set `USE_LOCAL_IDENTITY_SERVER=false` to use the hosted provider; set the flag to `true` to force local identity when overriding the issuer.
+- **Client and OAuth settings:** The pinned identity-server `.env.example` has an empty `CLIENTS_JSON`; AppHost generates the local public client registration at startup with `authorization_code` and `refresh_token` grants, `response_types: ["code"]`, scope `openid profile email offline_access`, and audience `<issuer>/resources/api`. Its redirect URI uses the scheme from [apps/mobile/app.json](./apps/mobile/app.json), which the initializer updates. The current mobile source exposes the scheme but does not generate an authorization redirect URI, so confirm that callback when the PKCE authorization request is implemented. `AUTH_CLIENT_ID` can override the default `client_expo_development`. The BFF token route forwards the caller-provided `redirect_uri`; no fixed web/BFF callback is configured, so register one only if that flow is in scope.
 - **HTTPS and target devices:** The sample uses HTTP and has no local certificate or HTTPS tunnel configured. The intended simulator/device is not specified, so whether its network policy requires HTTPS and a locally trusted certificate remains to be confirmed. Physical devices must use an address reachable on the LAN, not their own `localhost`.
 
-The sample enables development-only local email capture. Messages are held in memory (up to 100), the inbox is restricted to loopback requests at `/__dev/email-capture`, and messages are cleared when the server restarts. No external email provider or production credentials are needed for local email/password testing.
+The separate identity-server development branch includes development-only local email capture: messages are held in memory (up to 100), the inbox is restricted to loopback requests at `/__dev/email-capture`, and messages are cleared on restart. That change is not in the currently pinned `main` commit; email verification via the local inbox remains pending until it is published and pinned. No external email provider or production credentials are required for local email/password testing once that revision is included.
 
 The issuer must be consistent everywhere: the `iss` claim in access tokens, the issuer in OIDC discovery, and the issuer configured on the API must match exactly.
 
@@ -80,8 +80,11 @@ git submodule status --recursive
 
 ## 5. Add the identity server to the Aspire stack (implemented)
 
-Set `USE_LOCAL_IDENTITY_SERVER=true` to opt in. The default remains the hosted
-issuer, preserving existing local and production configuration. When enabled,
+Local identity starts by default when `AUTH_ISSUER_BASE_URL` and
+`USE_LOCAL_IDENTITY_SERVER` are both unset. Setting
+`USE_LOCAL_IDENTITY_SERVER=false` or configuring a hosted issuer selects the
+hosted provider; set the flag to `true` to force local identity with a custom
+issuer. When enabled,
 [AppHost/Program.cs](./AppHost/Program.cs):
 
 1. Runs `npm run dev` from the checked-out `apps\identity-server` submodule on
@@ -99,30 +102,26 @@ issuer, preserving existing local and production configuration. When enabled,
    is disabled. `AUTH_ISSUER_BASE_URL` and `AUTH_AUDIENCE` can override the
    detected issuer and its default `<issuer>/resources/api` audience.
 5. Generates a public native client registration in `CLIENTS_JSON` from
-   `AUTH_CLIENT_ID` and `EXPO_PUBLIC_OAUTH_SCHEME`. Defaults are
-   `client_expo_development` and `com.example.expo58sdktemplate`, with the
-   provisional redirect URI
-   `com.example.expo58sdktemplate://oauth/callback`. The client has
+   `AUTH_CLIENT_ID` and the scheme in `apps/mobile/app.json`. The client ID
+   defaults to `client_expo_development`; its redirect URI is
+   `<app-scheme>://oauth/callback`. The client has
    `authorization_code` and `refresh_token` grants, `response_types: ["code"]`,
-   and no client secret. If `npm run init` changes the app scheme, set
-   `EXPO_PUBLIC_OAUTH_SCHEME` to that scheme before starting Aspire; set
-   `AUTH_CLIENT_ID` as well if using a different client ID.
+   and no client secret. Set `EXPO_PUBLIC_OAUTH_SCHEME` only to override the
+   app-configured scheme, or set `AUTH_CLIENT_ID` to use a different client ID.
 
-Initialize the submodule if needed, install the identity server's dependencies
-once, then start the stack from PowerShell:
+Run the initializer, which initializes the submodule, installs both the root
+workspace and identity-server dependencies, and ensures the identity server's
+Prisma clients are generated. Then start AppHost:
 
 ```powershell
 npm run init
-npm install
-npm install --prefix apps\identity-server
-$env:USE_LOCAL_IDENTITY_SERVER = 'true'
-npm run dev
+dotnet run --project AppHost
 ```
 
 The identity server is excluded from the template's npm workspaces so its
-standalone lockfile and dependency layout remain intact. Root `npm install`
-installs the API/mobile workspaces; the separate install above is needed only
-when running the local identity server, which requires Node.js `>=22.20.0`.
+standalone lockfile and dependency layout remain intact. The initializer runs a
+separate install in `apps\identity-server`; the full local stack requires Node.js
+`>=22.20.0 <23`, the .NET 10 SDK, and a Docker-compatible container runtime.
 
 The API reads issuer and audience from
 [apps/api/src/config/env.ts](./apps/api/src/config/env.ts); mobile discovery and
@@ -162,8 +161,10 @@ For a private identity-server repo, give that workflow narrowly scoped read acce
 
 ## 7. Verify the local flow
 
-1. Set `$env:USE_LOCAL_IDENTITY_SERVER = 'true'`, start the stack with
-   `npm run dev`, and confirm Aspire reports the identity server ready.
+1. With no hosted issuer configured, start the stack with `npm run dev` and
+   confirm Aspire reports the identity server ready. If a hosted issuer is
+   configured, set `$env:USE_LOCAL_IDENTITY_SERVER = 'true'` to force local
+   identity.
 2. From the development computer, request the discovery document and confirm
    its `issuer` equals the issuer supplied to the API and Expo, and that its
    `jwks_uri` is reachable:

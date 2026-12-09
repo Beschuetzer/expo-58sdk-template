@@ -16,6 +16,8 @@ const sharedTypesPackagePath = path.join(
   'shared-types',
   'package.json',
 );
+const identityServerRoot = path.join(root, 'apps', 'identity-server');
+const identityServerPackagePath = path.join(identityServerRoot, 'package.json');
 const apiPackagePath = path.join(root, 'apps', 'api', 'package.json');
 const mobileAppConfigPath = path.join(root, 'apps', 'mobile', 'app.json');
 const mobileRoot = path.dirname(mobileAppConfigPath);
@@ -140,7 +142,7 @@ function validateDeepLinkScheme(scheme) {
 function initializeSubmodules() {
   const gitmodulesPath = path.join(root, '.gitmodules');
   if (!fs.existsSync(gitmodulesPath)) {
-    return;
+    return false;
   }
 
   const result = spawnSync(
@@ -161,6 +163,68 @@ function initializeSubmodules() {
       'Git submodule initialization failed. Run "git submodule update --init --recursive" from the repository root and retry.',
     );
   }
+
+  return true;
+}
+
+function runNpmCommand(directory, args, label) {
+  const command = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  const result = spawnSync(command, args, {
+    cwd: directory,
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
+  });
+
+  if (result.error) {
+    throw new Error(`Unable to start ${label}: ${result.error.message}`);
+  }
+  if (result.status !== 0) {
+    throw new Error(`${label} failed.`);
+  }
+}
+
+function runNpmInstall(directory, label) {
+  runNpmCommand(
+    directory,
+    ['install', '--no-audit', '--no-fund'],
+    `${label} dependency installation`,
+  );
+}
+
+function ensureIdentityServerPrismaClients() {
+  const generatedClientPaths = ['mongodb', 'postgresql'].map((provider) =>
+    path.join(identityServerRoot, 'src', 'generated', provider, 'index.js'),
+  );
+  if (generatedClientPaths.every((filePath) => fs.existsSync(filePath))) {
+    return;
+  }
+
+  console.log('\nGenerating identity-server Prisma clients...');
+  runNpmCommand(
+    identityServerRoot,
+    ['run', 'prisma:generate'],
+    'Identity-server Prisma client generation',
+  );
+
+  if (!generatedClientPaths.every((filePath) => fs.existsSync(filePath))) {
+    throw new Error(
+      'Identity-server Prisma client generation completed without producing both generated clients.',
+    );
+  }
+}
+
+function installProjectDependencies() {
+  if (!fs.existsSync(identityServerPackagePath)) {
+    throw new Error(
+      'The apps/identity-server submodule is not initialized. Run "git submodule update --init --recursive" from the repository root and retry.',
+    );
+  }
+
+  console.log('\nInstalling root workspace dependencies...');
+  runNpmInstall(root, 'Root workspace');
+  console.log('\nInstalling identity-server dependencies...');
+  runNpmInstall(identityServerRoot, 'Identity-server');
+  ensureIdentityServerPrismaClients();
 }
 
 function updateJson(filePath, update) {
@@ -417,7 +481,7 @@ function createOAuthAudience(issuerUrl) {
 }
 
 async function main() {
-  initializeSubmodules();
+  const hasSubmodules = initializeSubmodules();
   const rl = readline.createInterface({ input, output });
   try {
     const prompt = createPrompt(rl);
@@ -502,6 +566,9 @@ async function main() {
     const easProjectId = ensureEasProject();
     renameAppHostProjectFile(appHostProject, solutionFilePath, slug);
     renameSolutionFile(solutionFilePath, slug);
+    if (hasSubmodules) {
+      installProjectDependencies();
+    }
 
     console.log('\nInitialized mobile deployment configuration.');
     console.log(`- Expo slug: ${slug}`);

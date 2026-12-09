@@ -6,7 +6,7 @@ This repository is a monorepo template for a mobile app and an API backed by a h
 
 - `apps/mobile`: Expo SDK 58 React Native application using React Native 0.88, Expo Router, Redux Toolkit, Redux Persist, TanStack Query, Gluestack UI v5, and NativeWind v4.
 - `apps/api`: Express OAuth2 resource server with TypeScript, Prisma-ready MongoDB configuration, and lightweight health/auth endpoints.
-- Hosted OAuth2/OIDC identity provider: issues tokens for mobile PKCE flows and is configured through environment variables.
+- Hosted OAuth2/OIDC identity provider for deployment and local identity-server submodule for Aspire development; both issue tokens for mobile PKCE flows.
 - `libs/shared-types`: platform-neutral TypeScript contracts that are shared across apps.
 
 ## Core rules for AI-assisted changes
@@ -56,7 +56,7 @@ This repository is a monorepo template for a mobile app and an API backed by a h
 
 ## Local development
 
-Use Node.js `>=22.13.0 <23` and npm `>=10` for the workspace and Expo CLI.
+Use Node.js `>=22.13.0 <23` and npm `>=10` for the workspace and Expo CLI. The local identity server requires Node.js `>=22.20.0`, so use `>=22.20.0 <23` for the full local Aspire stack.
 
 ```bash
 npm install

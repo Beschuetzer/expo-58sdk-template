@@ -1,3 +1,4 @@
+using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -16,16 +17,15 @@ const string defaultAuthClientId = "client_ASCACaC-QT2cM8DmF2IroxFe";
 const string defaultLocalAuthClientId = "client_expo_development";
 const string defaultOAuthScopes =
     "openid profile email offline_access";
-const string defaultLocalOAuthScheme = "com.example.expo58sdktemplate";
 
 var localIpv4Address = new Lazy<string>(GetLocalIpv4Address);
+var configuredAuthIssuerBaseUrl =
+    builder.Configuration["AUTH_ISSUER_BASE_URL"]?.Trim();
 var configuredLocalIdentityServer =
     builder.Configuration["USE_LOCAL_IDENTITY_SERVER"]?.Trim();
 var useLocalIdentityServer = string.IsNullOrWhiteSpace(configuredLocalIdentityServer)
-    ? false
+    ? string.IsNullOrWhiteSpace(configuredAuthIssuerBaseUrl)
     : bool.Parse(configuredLocalIdentityServer);
-var configuredAuthIssuerBaseUrl =
-    builder.Configuration["AUTH_ISSUER_BASE_URL"]?.Trim();
 var defaultIssuerBaseUrl = useLocalIdentityServer
     ? $"http://{localIpv4Address.Value}:{identityServerPort}"
     : defaultAuthIssuerBaseUrl;
@@ -55,9 +55,7 @@ var oauthScopes = string.IsNullOrWhiteSpace(configuredOAuthScopes)
 var configuredOAuthScheme =
     builder.Configuration["EXPO_PUBLIC_OAUTH_SCHEME"]?.Trim();
 var oauthScheme = string.IsNullOrWhiteSpace(configuredOAuthScheme)
-    ? useLocalIdentityServer
-        ? defaultLocalOAuthScheme
-        : "expo"
+    ? GetMobileOAuthScheme()
     : configuredOAuthScheme;
 var apiPortValue = apiPort.ToString();
 var identityServerPortValue = identityServerPort.ToString();
@@ -248,6 +246,72 @@ static string GetLocalIpv4Address()
     throw new InvalidOperationException(
         "Could not determine a LAN IPv4 address. Set EXPO_PUBLIC_API_URL in AppHost configuration; when using local identity, also set AUTH_ISSUER_BASE_URL."
     );
+}
+
+static string GetMobileOAuthScheme()
+{
+    DirectoryInfo? directory = new(AppContext.BaseDirectory);
+    string? mobileAppConfigPath = null;
+    while (directory is not null)
+    {
+        var candidatePath = Path.Combine(
+            directory.FullName,
+            "apps",
+            "mobile",
+            "app.json");
+        if (File.Exists(candidatePath))
+        {
+            mobileAppConfigPath = candidatePath;
+            break;
+        }
+
+        directory = directory.Parent;
+    }
+
+    if (mobileAppConfigPath is null)
+    {
+        throw new FileNotFoundException(
+            "Could not locate apps/mobile/app.json above the AppHost output directory.");
+    }
+
+    using var appConfig = JsonDocument.Parse(File.ReadAllText(mobileAppConfigPath));
+    if (
+        !appConfig.RootElement.TryGetProperty("expo", out var expoConfig)
+        || expoConfig.ValueKind != JsonValueKind.Object
+        || !expoConfig.TryGetProperty("scheme", out var schemeElement)
+    )
+    {
+        throw new InvalidOperationException(
+            "apps/mobile/app.json must define expo.scheme for OAuth redirects.");
+    }
+
+    if (schemeElement.ValueKind == JsonValueKind.String)
+    {
+        var scheme = schemeElement.GetString();
+        if (!string.IsNullOrWhiteSpace(scheme))
+        {
+            return scheme;
+        }
+    }
+    else if (schemeElement.ValueKind == JsonValueKind.Array)
+    {
+        foreach (var item in schemeElement.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.String)
+            {
+                continue;
+            }
+
+            var scheme = item.GetString();
+            if (!string.IsNullOrWhiteSpace(scheme))
+            {
+                return scheme;
+            }
+        }
+    }
+
+    throw new InvalidOperationException(
+        "apps/mobile/app.json must define a non-empty expo.scheme for OAuth redirects.");
 }
 
 static bool IsWifiInterface(NetworkInterface networkInterface)

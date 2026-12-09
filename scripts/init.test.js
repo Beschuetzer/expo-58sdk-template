@@ -44,6 +44,50 @@ function writeText(root, relativePath, contents) {
   fs.writeFileSync(filePath, contents);
 }
 
+function createNpmStub(root) {
+  const stubDirectory = path.join(root, 'npm-stub');
+  const logPath = path.join(stubDirectory, 'install-calls.jsonl');
+  const stubScriptPath = path.join(stubDirectory, 'npm-stub.js');
+  fs.mkdirSync(stubDirectory, { recursive: true });
+
+  const stubScript = [
+    "const fs = require('node:fs');",
+    "const path = require('node:path');",
+    'const call = { cwd: process.cwd(), args: process.argv.slice(2) };',
+    'fs.appendFileSync(process.env.INIT_TEST_NPM_LOG, `${JSON.stringify(call)}\\n`);',
+    "if (call.args[0] === 'run' && call.args[1] === 'prisma:generate') {",
+    "  for (const provider of ['mongodb', 'postgresql']) {",
+    "    const output = path.join(process.cwd(), 'src', 'generated', provider);",
+    '    fs.mkdirSync(output, { recursive: true });',
+    "    fs.writeFileSync(path.join(output, 'index.js'), 'export {};');",
+    '  }',
+    '}',
+  ].join('\n');
+  fs.writeFileSync(stubScriptPath, `${stubScript}\n`);
+
+  if (process.platform === 'win32') {
+    fs.writeFileSync(
+      path.join(stubDirectory, 'npm.cmd'),
+      '@echo off\r\nnode "%INIT_TEST_NPM_STUB_SCRIPT%" %*\r\nexit /b %ERRORLEVEL%\r\n',
+    );
+  } else {
+    const npmCommandPath = path.join(stubDirectory, 'npm');
+    fs.writeFileSync(npmCommandPath, `#!/usr/bin/env node\n${stubScript}\n`);
+    fs.chmodSync(npmCommandPath, 0o755);
+  }
+
+  const systemPath = process.env.PATH ?? process.env.Path ?? '';
+  return {
+    env: {
+      ...process.env,
+      PATH: `${stubDirectory}${path.delimiter}${systemPath}`,
+      INIT_TEST_NPM_LOG: logPath,
+      INIT_TEST_NPM_STUB_SCRIPT: stubScriptPath,
+    },
+    logPath,
+  };
+}
+
 function createFixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'expo-init-test-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -233,7 +277,12 @@ test('initializes the pinned submodule from a plain clone', (t) => {
   runGit(identityRoot, ['config', 'user.name', 'Init Test']);
   runGit(identityRoot, ['config', 'user.email', 'init-test@example.test']);
   writeText(identityRoot, 'README.md', 'Local identity test repository\n');
-  runGit(identityRoot, ['add', 'README.md']);
+  writeJson(identityRoot, 'package.json', {
+    name: 'identity-server-test',
+    version: '1.0.0',
+    private: true,
+  });
+  runGit(identityRoot, ['add', '.']);
   runGit(identityRoot, [
     'commit',
     '--quiet',
@@ -267,8 +316,9 @@ test('initializes the pinned submodule from a plain clone', (t) => {
     cloneRoot,
   ]);
 
+  const npmStub = createNpmStub(cloneRoot);
   const submoduleEnvironment = {
-    ...process.env,
+    ...npmStub.env,
     GIT_CONFIG_COUNT: '1',
     GIT_CONFIG_KEY_0: 'protocol.file.allow',
     GIT_CONFIG_VALUE_0: 'always',
@@ -299,6 +349,28 @@ test('initializes the pinned submodule from a plain clone', (t) => {
       `${identityCommit} apps/identity-server`,
     ),
     'the submodule should be initialized at the pinned commit',
+  );
+  assert.deepEqual(
+    fs
+      .readFileSync(npmStub.logPath, 'utf8')
+      .trim()
+      .split(/\r?\n/)
+      .map((line) => JSON.parse(line)),
+    [
+      {
+        cwd: cloneRoot,
+        args: ['install', '--no-audit', '--no-fund'],
+      },
+      {
+        cwd: path.join(cloneRoot, 'apps', 'identity-server'),
+        args: ['install', '--no-audit', '--no-fund'],
+      },
+      {
+        cwd: path.join(cloneRoot, 'apps', 'identity-server'),
+        args: ['run', 'prisma:generate'],
+      },
+    ],
+    'root dependencies, identity-server dependencies, and Prisma clients should be prepared separately',
   );
 });
 
