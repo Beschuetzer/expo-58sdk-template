@@ -134,6 +134,29 @@ light and dark mode behavior stays consistent across screens.
 
 ## Local Development
 
+The separately maintained identity server is included at
+`apps\identity-server` as a Git submodule. Clone this repository with
+`git clone --recurse-submodules <template-repo-url>`, or initialize it in an
+existing clone with:
+
+```powershell
+git submodule update --init --recursive
+```
+
+The template pins an exact identity-server commit; `.gitmodules` uses `main` as
+the update hint. To advance the pin, first commit and push the identity-server
+changes, then update and commit the submodule pointer:
+
+```powershell
+git submodule update --remote -- apps\identity-server
+git add apps\identity-server
+git commit -m "Update identity-server submodule"
+```
+
+The current AppHost still uses the hosted identity provider and does not start
+the submodule. Aspire integration is tracked in
+[setup-local-identity.md](setup-local-identity.md).
+
 Install dependencies once. Starting the local stack also requires the .NET 10
 SDK and a Docker-compatible container runtime:
 

@@ -2,7 +2,7 @@
 
 This guide describes the planned integration of the separately maintained OIDC identity-server repository with this template's local Aspire stack. The current AppHost does not start a local identity server and defaults to the hosted issuer. The identity-server already supports OIDC Authorization Code with S256 PKCE, email/password accounts, and startup-time client registration through `CLIENTS_JSON`; the missing work is to wire up the local service, register its development client, and make local email verification usable.
 
-The chosen integration is a **Git submodule** at `apps\identity-server`. Keep the identity-server's history in its own repository; this template records the exact commit it was tested with. Do not copy or vendor the identity-server source into this repository. Update the pinned commit deliberately so clones remain reproducible.  Update the readme to reflect this and how to manage the submodule.
+The chosen integration is a **Git submodule** at `apps\identity-server`. Keep the identity-server's history in its own repository; this template records the exact commit it pins. Do not copy or vendor the identity-server source into this repository. Update the pinned commit deliberately so clones remain reproducible. Update the readme to reflect this and how to manage the submodule.
 
 ## Required authentication parity
 
@@ -42,16 +42,18 @@ The issuer must be consistent everywhere: the `iss` claim in access tokens, the 
 
 ## 3. Add the identity-server as the chosen submodule
 
-From the template repository root in PowerShell:
+From the template repository root in PowerShell, add the submodule on `main`:
 
 ```powershell
-git submodule add --branch <integration-branch> <identity-server-repo-url> services\identity-server
+git submodule add --branch main https://github.com/Beschuetzer/identity-server.git apps\identity-server
 git status --short
-git add .gitmodules services\identity-server
-git commit -m "Add local identity server submodule"
+git add .gitmodules apps\identity-server
+git commit -m "chore: add local identity server submodule"
 ```
 
 The parent repo stores a submodule pointer, not a copy of every identity-server file. The branch in `.gitmodules` is an update hint; normal clones still check out the commit pinned by the template.
+
+The submodule is initialized at commit `e9c4f5f13afc9e3e94146480ca489f1f5cfc7976`, with `main` as its branch hint. The existing identity-server development-branch commits are not part of this pin; publish the intended identity-server revision before advancing the template pointer.
 
 If the identity-server repo is private, make sure each developer has read access before initializing the submodule. Do not put credentials in the submodule URL.
 
@@ -80,7 +82,7 @@ git submodule status --recursive
 
 Update [AppHost/Program.cs](./AppHost/Program.cs):
 
-1. Add an Aspire resource for the identity server that runs or builds from the checked-out submodule at `..\services\identity-server`, using the server's documented local command or container setup.
+1. Add an Aspire resource for the identity server that runs or builds from the checked-out submodule at `..\apps\identity-server`, using the server's documented local command or container setup.
 2. Add any required database or supporting resources, and persist local identity data if developers need it across restarts.
 3. Expose a stable local endpoint and configure the server with the issuer URL selected in step 1. Add a readiness check and make dependent resources wait for the identity server to be ready.
 4. Pass the server's required configuration through Aspire parameters/environment. Keep secrets out of source control and out of `EXPO_PUBLIC_*` variables.
@@ -140,10 +142,10 @@ If discovery works on the development computer but not on a phone, check the iss
 Commit and push identity-server changes in the identity-server repo first. Then update the template's pinned commit, test it, and commit the new pointer:
 
 ```powershell
-git -C services\identity-server switch <integration-branch>
-git -C services\identity-server pull --ff-only
-git add services\identity-server
+git -C apps\identity-server switch <integration-branch>
+git -C apps\identity-server pull --ff-only
+git add apps\identity-server
 git commit -m "Update identity server revision"
 ```
 
-If editing the identity server from this checkout, create or switch to a branch inside the submodule, commit and push those changes to the identity-server remote, then commit the updated `services\identity-server` pointer in the template. Do not rely on an uncommitted submodule working tree: other template clones will only receive the committed identity-server revision.
+If editing the identity server from this checkout, create or switch to a branch inside the submodule, commit and push those changes to the identity-server remote, then commit the updated `apps\identity-server` pointer in the template. Do not rely on an uncommitted submodule working tree: other template clones will only receive the committed identity-server revision.
