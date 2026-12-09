@@ -2,13 +2,15 @@
 
 This guide describes the planned integration of the separately maintained OIDC identity-server repository with this template's local Aspire stack. The current AppHost does not start a local identity server and defaults to the hosted issuer. The identity-server already supports OIDC Authorization Code with S256 PKCE, email/password accounts, and startup-time client registration through `CLIENTS_JSON`; the missing work is to wire up the local service, register its development client, and make local email verification usable.
 
-The recommended link is a **Git submodule** at `services\identity-server`. The identity-server repo keeps its own history; this template records the exact identity-server commit it was tested with. Updates are deliberate rather than automatic, which keeps clones reproducible.
+The chosen integration is a **Git submodule** at `apps\identity-server`. Keep the identity-server's history in its own repository; this template records the exact commit it was tested with. Do not copy or vendor the identity-server source into this repository. Update the pinned commit deliberately so clones remain reproducible.  Update the readme to reflect this and how to manage the submodule.
 
 ## Required authentication parity
 
 Local development must use the same user-authentication protocol as production: the app starts OIDC Authorization Code with S256 PKCE against the identity server, and the user enters their email and password on the identity server's sign-in page. The app then exchanges the returned authorization code with its PKCE verifier. Do not bypass OIDC with the identity server's direct `/auth/login` API.
 
 Register the Expo app as a **public native client** in the local identity server, with `authorization_code` and `refresh_token` grants, `response_types: ["code"]`, the exact app redirect URI, and `token_endpoint_auth_method: "none"`. It must have no client secret. The identity server loads these registrations from `CLIENTS_JSON` at startup; it does not dynamically register clients.
+
+Keep this development registration in the identity server's `.env.example` under `CLIENTS_JSON`; its client ID and redirect URI must match the Expo app configuration. Local startup should load `.env` first and use `.env.example` for missing values, so developer-specific `.env` settings take precedence.
 
 `client_credentials` is a separate confidential server-to-server grant, not the mobile sign-in flow. The existing app and web/BFF authorization-code exchange use authorization-code and refresh-token grants, so local sign-in does not need a client-credentials client or secret. Add one only if a separate server-to-server integration is introduced.
 
@@ -35,7 +37,7 @@ The issuer must be consistent everywhere: the `iss` claim in access tokens, the 
 5. Confirm the server publishes `/.well-known/openid-configuration` and the advertised JWKS endpoint, and provide a health/readiness check. Ensure those endpoints and the authorization/token endpoints are reachable from the API and mobile device.
 6. Document local bootstrap and test-user setup. Add an example configuration file with placeholders, but do not commit real credentials, signing keys, or production data. Ensure the local database can be initialized and persisted as needed.
 
-## 3. Add the identity repo as a submodule
+## 3. Add the identity-server as the chosen submodule
 
 From the template repository root in PowerShell:
 
@@ -75,7 +77,7 @@ git submodule status --recursive
 
 Update [AppHost/Program.cs](./AppHost/Program.cs):
 
-1. Add an Aspire resource for the identity server, using the integration that matches its repository (container image, Dockerfile, or executable). From `AppHost`, the checked-out source is under `..\services\identity-server`.
+1. Add an Aspire resource for the identity server that runs or builds from the checked-out submodule at `..\services\identity-server`, using the server's documented local command or container setup.
 2. Add any required database or supporting resources, and persist local identity data if developers need it across restarts.
 3. Expose a stable local endpoint and configure the server with the issuer URL selected in step 1. Add a readiness check and make dependent resources wait for the identity server to be ready.
 4. Pass the server's required configuration through Aspire parameters/environment. Keep secrets out of source control and out of `EXPO_PUBLIC_*` variables.
