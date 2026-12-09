@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 var builder = DistributedApplication.CreateBuilder(args);
@@ -8,30 +9,58 @@ var builder = DistributedApplication.CreateBuilder(args);
 const int apiPort = 4200;
 const int grafanaPort = 3000;
 const int otlpHttpPort = 4318;
+const int identityServerPort = 3100;
 const string appEnvironment = "development";
 const string defaultAuthIssuerBaseUrl = "https://identity-beta.adammajor.com";
 const string defaultAuthClientId = "client_ASCACaC-QT2cM8DmF2IroxFe";
+const string defaultLocalAuthClientId = "client_expo_development";
 const string defaultOAuthScopes =
     "openid profile email offline_access";
+const string defaultLocalOAuthScheme = "com.example.expo58sdktemplate";
 
-var authIssuerBaseUrl =
-    builder.Configuration["AUTH_ISSUER_BASE_URL"]?.Trim().TrimEnd('/')
-    ?? defaultAuthIssuerBaseUrl;
-var authAudience =
-    builder.Configuration["AUTH_AUDIENCE"]?.Trim()
-    ?? $"{authIssuerBaseUrl}/resources/api";
-var authClientId =
-    builder.Configuration["AUTH_CLIENT_ID"]?.Trim() ?? defaultAuthClientId;
+var localIpv4Address = new Lazy<string>(GetLocalIpv4Address);
+var configuredLocalIdentityServer =
+    builder.Configuration["USE_LOCAL_IDENTITY_SERVER"]?.Trim();
+var useLocalIdentityServer = string.IsNullOrWhiteSpace(configuredLocalIdentityServer)
+    ? false
+    : bool.Parse(configuredLocalIdentityServer);
+var configuredAuthIssuerBaseUrl =
+    builder.Configuration["AUTH_ISSUER_BASE_URL"]?.Trim();
+var defaultIssuerBaseUrl = useLocalIdentityServer
+    ? $"http://{localIpv4Address.Value}:{identityServerPort}"
+    : defaultAuthIssuerBaseUrl;
+var authIssuerBaseUrl = string.IsNullOrWhiteSpace(configuredAuthIssuerBaseUrl)
+    ? defaultIssuerBaseUrl
+    : configuredAuthIssuerBaseUrl.TrimEnd('/');
+var configuredAuthAudience = builder.Configuration["AUTH_AUDIENCE"]?.Trim();
+var authAudience = string.IsNullOrWhiteSpace(configuredAuthAudience)
+    ? $"{authIssuerBaseUrl}/resources/api"
+    : configuredAuthAudience;
+var configuredAuthClientId = builder.Configuration["AUTH_CLIENT_ID"]?.Trim();
+var authClientId = string.IsNullOrWhiteSpace(configuredAuthClientId)
+    ? useLocalIdentityServer
+        ? defaultLocalAuthClientId
+        : defaultAuthClientId
+    : configuredAuthClientId;
 var authRequiredScopes = builder.Configuration["AUTH_REQUIRED_SCOPES"] ?? "";
 var apiLogLevel = builder.Configuration["LOG_LEVEL"] ?? "debug";
 var mobileLogLevel = builder.Configuration["EXPO_PUBLIC_LOG_LEVEL"] ?? "debug";
 var corsOrigin =
     builder.Configuration["CORS_ORIGIN"] ?? "http://localhost:8081";
-var oauthScopes =
-    builder.Configuration["EXPO_PUBLIC_OAUTH_SCOPES"] ?? defaultOAuthScopes;
-var oauthScheme =
-    builder.Configuration["EXPO_PUBLIC_OAUTH_SCHEME"] ?? "expo";
+var configuredOAuthScopes =
+    builder.Configuration["EXPO_PUBLIC_OAUTH_SCOPES"]?.Trim();
+var oauthScopes = string.IsNullOrWhiteSpace(configuredOAuthScopes)
+    ? defaultOAuthScopes
+    : configuredOAuthScopes;
+var configuredOAuthScheme =
+    builder.Configuration["EXPO_PUBLIC_OAUTH_SCHEME"]?.Trim();
+var oauthScheme = string.IsNullOrWhiteSpace(configuredOAuthScheme)
+    ? useLocalIdentityServer
+        ? defaultLocalOAuthScheme
+        : "expo"
+    : configuredOAuthScheme;
 var apiPortValue = apiPort.ToString();
+var identityServerPortValue = identityServerPort.ToString();
 var configuredApiOtlpLogsEndpoint =
     builder.Configuration["OTEL_EXPORTER_OTLP_LOGS_ENDPOINT"]?.Trim();
 var configuredApiOtlpEndpoint =
@@ -44,7 +73,6 @@ var apiOtlpLogsEndpoint = string.IsNullOrWhiteSpace(configuredApiOtlpLogsEndpoin
     : configuredApiOtlpLogsEndpoint;
 var configuredMobileApiUrl =
     builder.Configuration["EXPO_PUBLIC_API_URL"]?.Trim();
-var localIpv4Address = new Lazy<string>(GetLocalIpv4Address);
 var mobileApiUrl = string.IsNullOrWhiteSpace(configuredMobileApiUrl)
     ? $"http://{localIpv4Address.Value}:{apiPortValue}"
     : configuredMobileApiUrl.TrimEnd('/');
@@ -60,6 +88,62 @@ var mongo = builder.AddMongoDB("mongo")
 #pragma warning restore ASPIRECERTIFICATES001, ASPIREMONGODB001
 
 var database = mongo.AddDatabase("expoSDK58-template-dev", "expoSDK58-template_dev");
+var identityDatabase = useLocalIdentityServer
+    ? mongo.AddDatabase("identity-server-db", "identity_server")
+    : null;
+var identityClientScopes = oauthScopes
+    .Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries)
+    .Append("offline_access")
+    .Distinct(StringComparer.Ordinal)
+    .ToArray();
+var localIdentityClientRegistration = JsonSerializer.Serialize(new[]
+{
+    new
+    {
+        client_id = authClientId,
+        client_name = "Expo SDK 58 Template (local)",
+        application_type = "native",
+        redirect_uris = new[] { $"{oauthScheme}://oauth/callback" },
+        grant_types = new[] { "authorization_code", "refresh_token" },
+        response_types = new[] { "code" },
+        scope = string.Join(" ", identityClientScopes),
+        token_endpoint_auth_method = "none",
+    },
+});
+var identityServerSupportedScopes = string.Join(",", identityClientScopes);
+var configuredIdentityServerLogLevel =
+    builder.Configuration["IDENTITY_SERVER_LOG_LEVEL"]?.Trim();
+var identityServer = identityDatabase is null
+    ? null
+    : builder.AddExecutable(
+            "identity-server",
+            "npm",
+            "../apps/identity-server",
+            "run",
+            "dev")
+        .WithHttpEndpoint(
+            port: identityServerPort,
+            targetPort: identityServerPort,
+            name: "http",
+            isProxied: false)
+        .WithHttpHealthCheck("/health/ready")
+        .WithEnvironment("NODE_ENV", appEnvironment)
+        .WithEnvironment("HOST", "0.0.0.0")
+        .WithEnvironment("PORT", identityServerPortValue)
+        .WithEnvironment("ISSUER", authIssuerBaseUrl)
+        .WithEnvironment("DEV_AUTO_ISSUER", "false")
+        .WithEnvironment("LOG_LEVEL", string.IsNullOrWhiteSpace(configuredIdentityServerLogLevel)
+            ? "info"
+            : configuredIdentityServerLogLevel)
+        .WithEnvironment("DATABASE_PROVIDER", "mongodb")
+        .WithEnvironment("DATABASE_URL", identityDatabase.Resource.ConnectionStringExpression)
+        .WithEnvironment("SUPPORTED_SCOPES", identityServerSupportedScopes)
+        .WithEnvironment("CLIENTS_JSON", localIdentityClientRegistration)
+        .WithEnvironment("EMAIL_API_KEY", "")
+        .WithEnvironment("EMAIL_FROM", "local@identity-server.test")
+        .WithEnvironment("LOCAL_EMAIL_CAPTURE_ENABLED", "true")
+        .WithReference(identityDatabase)
+        .WaitFor(identityDatabase);
 
 var grafana = builder.AddContainer("grafana", "grafana/otel-lgtm", "latest")
     .WithHttpEndpoint(
@@ -92,6 +176,11 @@ var api = builder.AddExecutable("api", "npm", "../apps/api", "run", "start:dev")
     .WaitFor(database)
     .WaitFor(grafana);
 
+if (identityServer is not null)
+{
+    api.WaitFor(identityServer);
+}
+
 var mobile = builder.AddExecutable("mobile", "npm", "../apps/mobile", "run", "start")
     .WithEnvironment("EXPO_PUBLIC_ENV", appEnvironment)
     .WithEnvironment("EXPO_PUBLIC_API_URL", mobileApiUrl)
@@ -103,6 +192,11 @@ var mobile = builder.AddExecutable("mobile", "npm", "../apps/mobile", "run", "st
     .WithEnvironment("EXPO_PUBLIC_OAUTH_SCOPES", oauthScopes)
     .WithEnvironment("EXPO_PUBLIC_OAUTH_SCHEME", oauthScheme)
     .WithTerminal();
+
+if (identityServer is not null)
+{
+    mobile.WaitFor(identityServer);
+}
 
 if (await shouldSeedData.Resource.GetValueAsync(CancellationToken.None) == "true")
 {
@@ -152,7 +246,7 @@ static string GetLocalIpv4Address()
     }
 
     throw new InvalidOperationException(
-        "Could not determine a LAN IPv4 address for Expo. Set EXPO_PUBLIC_API_URL in AppHost configuration."
+        "Could not determine a LAN IPv4 address. Set EXPO_PUBLIC_API_URL in AppHost configuration; when using local identity, also set AUTH_ISSUER_BASE_URL."
     );
 }
 

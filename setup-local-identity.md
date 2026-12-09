@@ -78,30 +78,73 @@ To confirm the pinned submodule is present:
 git submodule status --recursive
 ```
 
-## 5. Add the identity server to the Aspire stack
+## 5. Add the identity server to the Aspire stack (implemented)
 
-Update [AppHost/Program.cs](./AppHost/Program.cs):
+Set `USE_LOCAL_IDENTITY_SERVER=true` to opt in. The default remains the hosted
+issuer, preserving existing local and production configuration. When enabled,
+[AppHost/Program.cs](./AppHost/Program.cs):
 
-1. Add an Aspire resource for the identity server that runs or builds from the checked-out submodule at `..\apps\identity-server`, using the server's documented local command or container setup.
-2. Add any required database or supporting resources, and persist local identity data if developers need it across restarts.
-3. Expose a stable local endpoint and configure the server with the issuer URL selected in step 1. Add a readiness check and make dependent resources wait for the identity server to be ready.
-4. Pass the server's required configuration through Aspire parameters/environment. Keep secrets out of source control and out of `EXPO_PUBLIC_*` variables.
-5. Configure the API and mobile app for the local issuer and audience, and set their OAuth client ID to a matching `CLIENTS_JSON` registration. The current AppHost already passes `AUTH_ISSUER_BASE_URL` and `AUTH_AUDIENCE` to the API, and passes the issuer as `EXPO_PUBLIC_IDP_URL` plus OAuth settings to Expo. Its current default issuer is hosted, so set local values when running the local provider. The API reads issuer/audience from [apps/api/src/config/env.ts](./apps/api/src/config/env.ts); mobile discovery and token exchange read `EXPO_PUBLIC_IDP_URL` and the OAuth settings in [apps/mobile/features/auth/client.ts](./apps/mobile/features/auth/client.ts). The API's BFF token exchange uses `AUTH_CLIENT_ID` for authorization-code and refresh-token grants; it does not use client credentials.
+1. Runs `npm run dev` from the checked-out `apps\identity-server` submodule on
+   port `3100` (separate from Grafana's port `3000`) and binds to `0.0.0.0`.
+   Unless overridden, the issuer uses the same detected LAN IPv4 address as
+   the Expo API URL: `http://<LAN-IPv4>:3100`.
+2. Adds an `identity_server` database to Aspire's existing MongoDB replica set.
+   The existing persistent Mongo volume keeps identity data across restarts.
+   Aspire passes the database URL to the server, so its standalone development
+   script does not start a second MongoDB container.
+3. Checks `GET /health/ready` and makes the API and mobile resources wait for
+   identity-server readiness.
+4. Supplies development-only settings through the Aspire process environment.
+   No production credentials or signing keys are used; outbound email delivery
+   is disabled. `AUTH_ISSUER_BASE_URL` and `AUTH_AUDIENCE` can override the
+   detected issuer and its default `<issuer>/resources/api` audience.
+5. Generates a public native client registration in `CLIENTS_JSON` from
+   `AUTH_CLIENT_ID` and `EXPO_PUBLIC_OAUTH_SCHEME`. Defaults are
+   `client_expo_development` and `com.example.expo58sdktemplate`, with the
+   provisional redirect URI
+   `com.example.expo58sdktemplate://oauth/callback`. The client has
+   `authorization_code` and `refresh_token` grants, `response_types: ["code"]`,
+   and no client secret. If `npm run init` changes the app scheme, set
+   `EXPO_PUBLIC_OAUTH_SCHEME` to that scheme before starting Aspire; set
+   `AUTH_CLIENT_ID` as well if using a different client ID.
 
-For a PowerShell session, configure the local values before starting the stack. Replace the client ID, app scheme, and issuer with values registered in the identity server:
+Initialize the submodule if needed, install the identity server's dependencies
+once, then start the stack from PowerShell:
 
 ```powershell
-$env:AUTH_ISSUER_BASE_URL = 'https://identity.dev.example.test'
-$env:AUTH_AUDIENCE = "$($env:AUTH_ISSUER_BASE_URL)/resources/api"
-$env:AUTH_CLIENT_ID = '<local-client-id>'
-$env:EXPO_PUBLIC_OAUTH_SCOPES = 'openid profile email offline_access'
-$env:EXPO_PUBLIC_OAUTH_SCHEME = '<app-scheme>'
+npm run init
+npm install
+npm install --prefix apps\identity-server
+$env:USE_LOCAL_IDENTITY_SERVER = 'true'
 npm run dev
 ```
 
-Also start the local identity server with a `CLIENTS_JSON` entry for this exact client ID and redirect URI. `AUTH_AUDIENCE` currently defaults to `<issuer>/resources/api` when not explicitly set; confirm the local identity server issues that audience or set the exact audience it expects. These environment values apply to the current PowerShell session. `EXPO_PUBLIC_*` values are bundled into the mobile app and must never contain secrets.
+The identity server is excluded from the template's npm workspaces so its
+standalone lockfile and dependency layout remain intact. Root `npm install`
+installs the API/mobile workspaces; the separate install above is needed only
+when running the local identity server, which requires Node.js `>=22.20.0`.
 
-For a physical device, use an issuer hostname/address and TLS setup that the device can resolve and trust. Do not set the issuer to `localhost` unless the app and identity server are running in the same network namespace.
+The API reads issuer and audience from
+[apps/api/src/config/env.ts](./apps/api/src/config/env.ts); mobile discovery and
+token exchange read `EXPO_PUBLIC_IDP_URL` and OAuth settings in
+[apps/mobile/features/auth/client.ts](./apps/mobile/features/auth/client.ts).
+The API's BFF token exchange uses `AUTH_CLIENT_ID` for authorization-code and
+refresh-token grants; it does not use client credentials. `EXPO_PUBLIC_*`
+values are bundled into the mobile app and must never contain secrets.
+
+The mobile auth code does not yet construct the authorization redirect URI, so
+the registered `scheme://oauth/callback` path still needs end-to-end
+confirmation when the PKCE authorization request is implemented. For a
+physical device, use an issuer hostname/address and TLS setup the device can
+resolve and trust; the default local server itself serves HTTP.
+
+The pinned submodule is still at main commit
+`e9c4f5f13afc9e3e94146480ca489f1f5cfc7976`. It does not contain the separate
+identity-server development-branch changes for `.env.example` fallback and
+local email capture. Aspire disables external email delivery and passes the
+local-capture setting for the integration revision, but account-verification
+testing remains pending until those identity-server changes are published and
+the submodule pin is deliberately advanced in step 8.
 
 ## 6. Keep production and CI configuration separate
 
@@ -119,19 +162,23 @@ For a private identity-server repo, give that workflow narrowly scoped read acce
 
 ## 7. Verify the local flow
 
-1. Start the stack with `npm run dev` and confirm Aspire reports the identity server ready.
-2. From the development computer, request the discovery document and confirm its `issuer` equals `AUTH_ISSUER_BASE_URL`, and that its `jwks_uri` is reachable:
+1. Set `$env:USE_LOCAL_IDENTITY_SERVER = 'true'`, start the stack with
+   `npm run dev`, and confirm Aspire reports the identity server ready.
+2. From the development computer, request the discovery document and confirm
+   its `issuer` equals the issuer supplied to the API and Expo, and that its
+   `jwks_uri` is reachable:
 
    ```powershell
-   $issuer = $env:AUTH_ISSUER_BASE_URL.TrimEnd('/')
-   $discovery = Invoke-RestMethod "$issuer/.well-known/openid-configuration"
+   $discovery = Invoke-RestMethod 'http://localhost:3100/.well-known/openid-configuration'
    $discovery.issuer
    $discovery.jwks_uri
    ```
 
 3. Complete mobile sign-in on the intended simulator/device using the identity server's email/password page. Confirm the app uses the registered public client and Authorization Code with S256 PKCE, exchanges the code with its verifier, and can refresh the token. Do not use a client-credentials token or direct `/auth/login` for this check.
 4. Confirm the signed-in app can call the protected `GET /api/v1/me` API route. Check that the API rejects a token with an incorrect issuer or audience.
-5. Create a local email/password account and complete its email verification using the local email-capture path.
+5. After step 8 publishes and pins the identity-server local email-capture
+   changes, create a local email/password account and complete its email
+   verification using that loopback-only capture path.
 6. Restart the stack and confirm identity data behaves as intended. Also verify the existing hosted-provider production configuration remains unchanged.
 7. Run the repository checks that cover any code changes, including the identity-server tests if its local setup or configuration changed.
 

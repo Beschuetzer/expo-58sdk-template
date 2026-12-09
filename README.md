@@ -26,15 +26,16 @@ For detailed repo instructions, see [AGENTS.md](AGENTS.md).
 The API currently exposes public `GET /health` and protected `GET /api/v1/me`
 on port `4200`.
 
-The local hosted identity-provider settings are configured centrally in
-`AppHost/Program.cs` and supplied to both API and Expo. The provider publishes
+Identity-provider settings are configured centrally in `AppHost/Program.cs`
+and supplied to both API and Expo. The hosted issuer remains the default; local
+development can opt in to the identity-server submodule. The provider publishes
 discovery and JWKS metadata and handles Google authentication upstream without
 exposing provider secrets to the mobile app.
 
-Run `npm run dev` to start the mobile app and API against the hosted issuer. The
-login tab opens the provider's PKCE sign-in flow on first use, stores the
-resulting access token in native SecureStore, and the API validates the Bearer
-token with `GET /api/v1/me`.
+Run `npm run dev` to start the mobile app and API against the hosted issuer by
+default. The login tab opens the provider's PKCE sign-in flow on first use,
+stores the resulting access token in native SecureStore, and the API validates
+the Bearer token with `GET /api/v1/me`.
 
 Native access tokens are refreshed with rotating refresh tokens stored in
 SecureStore. Web builds keep both tokens behind HttpOnly cookies managed by the
@@ -160,9 +161,15 @@ git add apps\identity-server
 git commit -m "Update identity-server submodule"
 ```
 
-The current AppHost still uses the hosted identity provider and does not start
-the submodule. Aspire integration is tracked in
-[setup-local-identity.md](setup-local-identity.md).
+The identity server remains a separate npm project and is intentionally not
+included in the template's npm workspaces. When using the local identity
+provider, install its dependencies once after initializing the submodule:
+the identity server requires Node.js `>=22.20.0` (the template alone requires
+`>=22.13.0 <23`).
+
+```powershell
+npm install --prefix apps\identity-server
+```
 
 Install dependencies once. Starting the local stack also requires the .NET 10
 SDK and a Docker-compatible container runtime:
@@ -196,8 +203,22 @@ npm run dev
 
 This runs the C# Aspire 17 AppHost in `AppHost/`. Aspire starts a MongoDB
 single-member replica set with a persistent data volume, then starts the API
-and mobile app. The Aspire dashboard provides each resource's logs and an
-interactive terminal for the Expo process.
+and mobile app. The hosted identity provider is used by default. To start the
+local identity server instead, initialize the submodule, install its
+dependencies as described above, then enable it in the current PowerShell
+session:
+
+```powershell
+$env:USE_LOCAL_IDENTITY_SERVER = 'true'
+npm run dev
+```
+
+In local identity mode, Aspire runs the identity server on port `3100`, uses a
+separate `identity_server` database in the persistent MongoDB resource, and
+configures the API and Expo to use the same LAN-reachable issuer. The Aspire
+dashboard provides each resource's logs and an interactive terminal for the
+Expo process. See [setup-local-identity.md](setup-local-identity.md) for
+configuration overrides and current submodule limitations.
 
 The AppHost exposes an interactive terminal for Expo, so its QR code and
 keyboard shortcuts (`a`, `w`, `r`, `?`, etc.) remain available.
