@@ -26,7 +26,7 @@
     "test:coverage": "npm run test:coverage --workspace=mobile",
     "test": "npm run test --workspace=mobile",
     "typecheck": "npm run typecheck --workspace=libs/shared-types && npm run typecheck --workspace=libs/logging && npm run typecheck --workspace=mobile && npm run typecheck --workspace=api",
-    "validate:mobile": "npm run validate --workspace=mobile"
+    "validate:mobile": "npm run validate --workspace=apps/mobile"
   },
   "jest": {
     "preset": "jest-expo",
