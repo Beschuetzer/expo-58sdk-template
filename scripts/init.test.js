@@ -6,6 +6,8 @@ const path = require('node:path');
 const { test } = require('node:test');
 
 const templateSharedTypesName = '@expo-58sdk-template/shared-types';
+const templateOAuth2Name = 'oauth2';
+const templateOAuth2MobileName = 'oauth2-mobile';
 const templateSolutionFileName = 'ExpoSDK58Template.slnx';
 const templateAppHostProjectFileName = 'ExpoSDK58Template.AppHost.csproj';
 const projectId = '00000000-0000-0000-0000-000000000001';
@@ -21,12 +23,24 @@ const referenceFiles = [
   'apps/api/tsconfig.json',
   'README.md',
 ];
+const oauth2ReferenceFiles = [
+  'apps/api/src/app.ts',
+  'apps/api/src/app.spec.ts',
+  'apps/api/src/config/env.ts',
+  'apps/mobile/app/_layout.tsx',
+  'apps/mobile/features/auth/setup.ts',
+];
 const trackedFiles = [
   ...referenceFiles,
+  ...oauth2ReferenceFiles,
   'package-lock.json',
+  'apps/api/src/app.ts',
   'apps/mobile/app.json',
   'apps/mobile/eas.json',
+  'apps/mobile/package.json',
   'libs/shared-types/package.json',
+  'libs/oauth2/package.json',
+  'libs/oauth2-mobile/package.json',
   templateSolutionFileName,
   'AppHost/aspire.config.json',
   `AppHost/${templateAppHostProjectFileName}`,
@@ -101,6 +115,13 @@ function createFixture(t) {
 
   writeJson(root, 'package.json', {
     name: 'starter-template',
+    scripts: {
+      'api:build': 'npm run build --workspace=oauth2',
+      'test:all':
+        'npm run test --workspace=oauth2 && npm run test --workspace=oauth2-mobile',
+      typecheck:
+        'npm run typecheck --workspace=oauth2 && npm run typecheck --workspace=oauth2-mobile',
+    },
     jest: {
       moduleNameMapper: {
         [`^${templateSharedTypesName}$`]: '<rootDir>/libs/shared-types',
@@ -111,10 +132,23 @@ function createFixture(t) {
     name: 'api',
     dependencies: {
       [templateSharedTypesName]: '*',
+      [templateOAuth2Name]: '*',
+    },
+  });
+  writeJson(root, 'apps/mobile/package.json', {
+    name: 'mobile',
+    dependencies: {
+      [templateOAuth2MobileName]: '*',
     },
   });
   writeJson(root, 'libs/shared-types/package.json', {
     name: templateSharedTypesName,
+  });
+  writeJson(root, 'libs/oauth2/package.json', {
+    name: templateOAuth2Name,
+  });
+  writeJson(root, 'libs/oauth2-mobile/package.json', {
+    name: templateOAuth2MobileName,
   });
   writeJson(root, 'package-lock.json', {
     name: 'starter-template',
@@ -128,14 +162,36 @@ function createFixture(t) {
       'apps/api': {
         dependencies: {
           [templateSharedTypesName]: '*',
+          [templateOAuth2Name]: '*',
+        },
+      },
+      'apps/mobile': {
+        dependencies: {
+          [templateOAuth2MobileName]: '*',
         },
       },
       'libs/shared-types': {
         name: templateSharedTypesName,
       },
+      'libs/oauth2': {
+        name: templateOAuth2Name,
+      },
+      'libs/oauth2-mobile': {
+        name: templateOAuth2MobileName,
+      },
       [`node_modules/${templateSharedTypesName}`]: {
         name: templateSharedTypesName,
         resolved: 'libs/shared-types',
+        link: true,
+      },
+      [`node_modules/${templateOAuth2Name}`]: {
+        name: templateOAuth2Name,
+        resolved: 'libs/oauth2',
+        link: true,
+      },
+      [`node_modules/${templateOAuth2MobileName}`]: {
+        name: templateOAuth2MobileName,
+        resolved: 'libs/oauth2-mobile',
         link: true,
       },
     },
@@ -143,6 +199,18 @@ function createFixture(t) {
       [templateSharedTypesName]: {
         version: '1.0.0',
         resolved: 'libs/shared-types',
+        link: true,
+        requires: {},
+      },
+      [templateOAuth2Name]: {
+        version: '1.0.0',
+        resolved: 'libs/oauth2',
+        link: true,
+        requires: {},
+      },
+      [templateOAuth2MobileName]: {
+        version: '1.0.0',
+        resolved: 'libs/oauth2-mobile',
         link: true,
         requires: {},
       },
@@ -168,6 +236,31 @@ function createFixture(t) {
       production: { env: {} },
     },
   });
+  writeText(
+    root,
+    oauth2ReferenceFiles[0],
+    `import { createOAuth2Router } from '${templateOAuth2Name}';\n`,
+  );
+  writeText(
+    root,
+    oauth2ReferenceFiles[1],
+    `import { createOAuth2Router } from '${templateOAuth2Name}';\n`,
+  );
+  writeText(
+    root,
+    oauth2ReferenceFiles[2],
+    `import { loadOAuth2Config } from '${templateOAuth2Name}';\n`,
+  );
+  writeText(
+    root,
+    oauth2ReferenceFiles[3],
+    `import { OAuth2AuthProvider } from '${templateOAuth2MobileName}';\n`,
+  );
+  writeText(
+    root,
+    oauth2ReferenceFiles[4],
+    `import { configureOAuth2Mobile } from '${templateOAuth2MobileName}';\n`,
+  );
   writeJson(root, 'AppHost/aspire.config.json', {
     appHost: {
       path: templateAppHostProjectFileName,
@@ -374,7 +467,7 @@ test('initializes the pinned submodule from a plain clone', (t) => {
   );
 });
 
-test('reruns update the shared-types package and references consistently', (t) => {
+test('reruns update workspace packages and references consistently', (t) => {
   const fixture = createFixture(t);
   const firstRun = runInit(fixture, [
     '',
@@ -429,11 +522,19 @@ test('reruns update the shared-types package and references consistently', (t) =
   assert.equal(secondRun.status, 0, `${secondRun.stdout}\n${secondRun.stderr}`);
 
   const newSharedTypesName = '@second-app/shared-types';
+  const newOAuth2Name = '@second-app/oauth2';
+  const newOAuth2MobileName = '@second-app/oauth2-mobile';
   const rootPackage = readJson(fixture, 'package.json');
   const apiPackage = readJson(fixture, 'apps/api/package.json');
+  const mobilePackage = readJson(fixture, 'apps/mobile/package.json');
   const sharedTypesPackage = readJson(
     fixture,
     'libs/shared-types/package.json',
+  );
+  const oauth2Package = readJson(fixture, 'libs/oauth2/package.json');
+  const oauth2MobilePackage = readJson(
+    fixture,
+    'libs/oauth2-mobile/package.json',
   );
   const lockfile = readJson(fixture, 'package-lock.json');
   const appConfig = readJson(fixture, 'apps/mobile/app.json');
@@ -446,13 +547,44 @@ test('reruns update the shared-types package and references consistently', (t) =
 
   assert.equal(rootPackage.name, 'second-app');
   assert.equal(apiPackage.dependencies[newSharedTypesName], '*');
+  assert.equal(apiPackage.dependencies[newOAuth2Name], '*');
+  assert.equal(apiPackage.dependencies[templateOAuth2Name], undefined);
+  assert.equal(mobilePackage.dependencies[newOAuth2MobileName], '*');
+  assert.equal(mobilePackage.dependencies[templateOAuth2MobileName], undefined);
   assert.equal(sharedTypesPackage.name, newSharedTypesName);
+  assert.equal(oauth2Package.name, newOAuth2Name);
+  assert.equal(oauth2MobilePackage.name, newOAuth2MobileName);
   assert.equal(lockfile.packages['libs/shared-types'].name, newSharedTypesName);
+  assert.equal(lockfile.packages['libs/oauth2'].name, newOAuth2Name);
+  assert.equal(
+    lockfile.packages['libs/oauth2-mobile'].name,
+    newOAuth2MobileName,
+  );
   assert.ok(
     lockfile.packages[`node_modules/${newSharedTypesName}`],
     'lockfile workspace link should use the current package name',
   );
+  assert.ok(
+    lockfile.packages[`node_modules/${newOAuth2Name}`],
+    'OAuth2 server workspace link should use the current package name',
+  );
+  assert.ok(
+    lockfile.packages[`node_modules/${newOAuth2MobileName}`],
+    'OAuth2 mobile workspace link should use the current package name',
+  );
   assert.ok(lockfile.dependencies[newSharedTypesName]);
+  assert.ok(lockfile.dependencies[newOAuth2Name]);
+  assert.ok(lockfile.dependencies[newOAuth2MobileName]);
+  assert.equal(
+    lockfile.packages[`node_modules/${templateOAuth2Name}`],
+    undefined,
+  );
+  assert.equal(
+    lockfile.packages[`node_modules/${templateOAuth2MobileName}`],
+    undefined,
+  );
+  assert.equal(lockfile.dependencies[templateOAuth2Name], undefined);
+  assert.equal(lockfile.dependencies[templateOAuth2MobileName], undefined);
   assert.equal(
     lockfile.packages[`node_modules/${templateSharedTypesName}`],
     undefined,
@@ -461,6 +593,29 @@ test('reruns update the shared-types package and references consistently', (t) =
     lockfile.packages['node_modules/@first-app/shared-types'],
     undefined,
   );
+  assert.ok(
+    rootPackage.scripts['api:build'].includes(`--workspace=${newOAuth2Name}`),
+  );
+  assert.ok(
+    rootPackage.scripts['test:all'].includes(`--workspace=${newOAuth2Name}`),
+  );
+  assert.ok(
+    rootPackage.scripts['test:all'].includes(
+      `--workspace=${newOAuth2MobileName}`,
+    ),
+  );
+  const expectedPackageImports = [
+    [oauth2ReferenceFiles[0], newOAuth2Name, templateOAuth2Name],
+    [oauth2ReferenceFiles[1], newOAuth2Name, templateOAuth2Name],
+    [oauth2ReferenceFiles[2], newOAuth2Name, templateOAuth2Name],
+    [oauth2ReferenceFiles[3], newOAuth2MobileName, templateOAuth2MobileName],
+    [oauth2ReferenceFiles[4], newOAuth2MobileName, templateOAuth2MobileName],
+  ];
+  for (const [filePath, newName, oldName] of expectedPackageImports) {
+    const contents = fs.readFileSync(path.join(fixture.root, filePath), 'utf8');
+    assert.ok(contents.includes(`'${newName}'`), filePath);
+    assert.ok(!contents.includes(`'${oldName}'`), filePath);
+  }
   assert.equal(appConfig.expo.name, 'Second App');
   assert.equal(appConfig.expo.slug, 'second-app');
   assert.ok(

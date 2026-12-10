@@ -16,9 +16,17 @@ const sharedTypesPackagePath = path.join(
   'shared-types',
   'package.json',
 );
+const oauth2PackagePath = path.join(root, 'libs', 'oauth2', 'package.json');
+const oauth2MobilePackagePath = path.join(
+  root,
+  'libs',
+  'oauth2-mobile',
+  'package.json',
+);
 const identityServerRoot = path.join(root, 'apps', 'identity-server');
 const identityServerPackagePath = path.join(identityServerRoot, 'package.json');
 const apiPackagePath = path.join(root, 'apps', 'api', 'package.json');
+const mobilePackagePath = path.join(root, 'apps', 'mobile', 'package.json');
 const mobileAppConfigPath = path.join(root, 'apps', 'mobile', 'app.json');
 const mobileRoot = path.dirname(mobileAppConfigPath);
 const easConfigPath = path.join(root, 'apps', 'mobile', 'eas.json');
@@ -41,6 +49,13 @@ const sharedTypesReferenceFiles = [
   path.join(root, 'apps', 'api', 'tsconfig.build.json'),
   path.join(root, 'apps', 'api', 'tsconfig.json'),
   path.join(root, 'README.md'),
+];
+const oauth2ReferenceFiles = [
+  path.join(root, 'apps', 'api', 'src', 'app.ts'),
+  path.join(root, 'apps', 'api', 'src', 'app.spec.ts'),
+  path.join(root, 'apps', 'api', 'src', 'config', 'env.ts'),
+  path.join(root, 'apps', 'mobile', 'app', '_layout.tsx'),
+  path.join(root, 'apps', 'mobile', 'features', 'auth', 'setup.ts'),
 ];
 const EAS_PROJECT_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -351,53 +366,121 @@ function renamePackageReferences(packageInfo, oldName, newName) {
   }
 }
 
-function updatePackageNames(packageName, sharedTypesName) {
-  const sharedTypesPackage = JSON.parse(
-    fs.readFileSync(sharedTypesPackagePath, 'utf8'),
-  );
-  const oldSharedTypesName = sharedTypesPackage.name;
-  if (typeof oldSharedTypesName !== 'string' || !oldSharedTypesName) {
+function getPackageName(filePath, label) {
+  const packageJson = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  if (typeof packageJson.name !== 'string' || !packageJson.name) {
     throw new Error(
-      'libs/shared-types/package.json must define a package name before initialization.',
+      `${label} must define a package name before initialization.`,
     );
   }
 
-  updateJson(rootPackagePath, (packageJson) => {
-    packageJson.name = packageName;
-  });
+  return packageJson.name;
+}
 
-  updateJson(apiPackagePath, (packageJson) => {
+function renamePackageDependencies(packagePath, packageRenames) {
+  updateJson(packagePath, (packageJson) => {
     for (const dependencyType of [
       'dependencies',
       'devDependencies',
       'optionalDependencies',
       'peerDependencies',
     ]) {
-      renameDependency(
-        packageJson[dependencyType],
-        oldSharedTypesName,
-        sharedTypesName,
+      for (const { oldName, newName } of packageRenames) {
+        renameDependency(packageJson[dependencyType], oldName, newName);
+      }
+    }
+  });
+}
+
+function renameLockfilePackageEntry(lockfile, oldName, newName) {
+  const oldEntryName = `node_modules/${oldName}`;
+  const newEntryName = `node_modules/${newName}`;
+  const oldEntry = lockfile.packages[oldEntryName];
+  if (oldEntry && oldEntryName !== newEntryName) {
+    delete lockfile.packages[oldEntryName];
+    lockfile.packages[newEntryName] = oldEntry;
+  }
+}
+
+function replacePackageImportReferences(filePath, packageRenames) {
+  const originalContents = fs.readFileSync(filePath, 'utf8');
+  let contents = originalContents;
+  for (const { oldName, newName } of packageRenames) {
+    for (const quote of ["'", '"', '`']) {
+      contents = contents.replaceAll(
+        `${quote}${oldName}${quote}`,
+        `${quote}${newName}${quote}`,
       );
+    }
+  }
+
+  if (contents !== originalContents) {
+    fs.writeFileSync(filePath, contents, 'utf8');
+  }
+}
+
+function updatePackageNames(packageName, sharedTypesName) {
+  const packageRenames = [
+    {
+      filePath: sharedTypesPackagePath,
+      oldName: getPackageName(
+        sharedTypesPackagePath,
+        'libs/shared-types/package.json',
+      ),
+      newName: sharedTypesName,
+    },
+    {
+      filePath: oauth2PackagePath,
+      oldName: getPackageName(oauth2PackagePath, 'libs/oauth2/package.json'),
+      newName: `@${packageName}/oauth2`,
+    },
+    {
+      filePath: oauth2MobilePackagePath,
+      oldName: getPackageName(
+        oauth2MobilePackagePath,
+        'libs/oauth2-mobile/package.json',
+      ),
+      newName: `@${packageName}/oauth2-mobile`,
+    },
+  ];
+
+  updateJson(rootPackagePath, (packageJson) => {
+    packageJson.name = packageName;
+    for (const [scriptName, script] of Object.entries(
+      packageJson.scripts ?? {},
+    )) {
+      if (typeof script !== 'string') {
+        continue;
+      }
+
+      packageJson.scripts[scriptName] = packageRenames
+        .slice(1)
+        .reduce(
+          (updatedScript, { oldName, newName }) =>
+            updatedScript.replaceAll(
+              `--workspace=${oldName}`,
+              `--workspace=${newName}`,
+            ),
+          script,
+        );
     }
   });
 
-  updateJson(sharedTypesPackagePath, (packageJson) => {
-    packageJson.name = sharedTypesName;
-  });
+  renamePackageDependencies(apiPackagePath, packageRenames);
+  renamePackageDependencies(mobilePackagePath, packageRenames);
+  for (const { filePath, newName } of packageRenames) {
+    updateJson(filePath, (packageJson) => {
+      packageJson.name = newName;
+    });
+  }
 
   updateJson(lockfilePath, (lockfile) => {
     lockfile.name = packageName;
     lockfile.packages[''].name = packageName;
 
-    const oldSharedTypesEntryName = `node_modules/${oldSharedTypesName}`;
-    const newSharedTypesEntryName = `node_modules/${sharedTypesName}`;
-    const oldSharedTypesEntry = lockfile.packages[oldSharedTypesEntryName];
-    if (
-      oldSharedTypesEntry &&
-      oldSharedTypesEntryName !== newSharedTypesEntryName
-    ) {
-      delete lockfile.packages[oldSharedTypesEntryName];
-      lockfile.packages[newSharedTypesEntryName] = oldSharedTypesEntry;
+    for (const { oldName, newName } of packageRenames) {
+      renameLockfilePackageEntry(lockfile, oldName, newName);
+      renameDependency(lockfile.dependencies, oldName, newName);
     }
 
     const lockfilePackageInfos = [
@@ -405,23 +488,23 @@ function updatePackageNames(packageName, sharedTypesName) {
       ...Object.values(lockfile.dependencies ?? {}),
     ];
     for (const packageInfo of lockfilePackageInfos) {
-      renamePackageReferences(packageInfo, oldSharedTypesName, sharedTypesName);
+      for (const { oldName, newName } of packageRenames) {
+        renamePackageReferences(packageInfo, oldName, newName);
+      }
     }
-
-    renameDependency(
-      lockfile.dependencies,
-      oldSharedTypesName,
-      sharedTypesName,
-    );
   });
 
   for (const filePath of sharedTypesReferenceFiles) {
     const contents = fs.readFileSync(filePath, 'utf8');
     fs.writeFileSync(
       filePath,
-      contents.replaceAll(oldSharedTypesName, sharedTypesName),
+      contents.replaceAll(packageRenames[0].oldName, sharedTypesName),
       'utf8',
     );
+  }
+
+  for (const filePath of oauth2ReferenceFiles) {
+    replacePackageImportReferences(filePath, packageRenames.slice(1));
   }
 }
 
