@@ -5,7 +5,8 @@ Node.js HTTP API for local development and production-oriented extension.
 ## Structure
 
 - `src/config`: environment parsing and validated runtime configuration.
-- `src/auth`: OAuth2 bearer-token middleware and the injectable auth boundary.
+- `oauth2`: workspace library for OAuth2 configuration, bearer-token
+  middleware, and web-session routes.
 - `src/features/notifications`: reusable Expo push message sender.
 - `src/routes`: health, current-user, and mobile telemetry route handlers.
 - `prisma/seed-dev.ts`: development-only seed command for generic example data.
@@ -29,7 +30,7 @@ for deployed environments:
 - `AUTH_ISSUER_BASE_URL`: OAuth2/OIDC issuer base URL. Required for protected routes.
 - `AUTH_AUDIENCE`: expected OAuth2 access-token audience. Required for protected routes.
 - `AUTH_REQUIRED_SCOPES`: optional space- or comma-separated scopes required by all protected routes.
-- `AUTH_CLIENT_ID`: OAuth client ID used by the BFF routes; defaults to `mobile-development-client`.
+- `AUTH_CLIENT_ID`: OAuth client ID used by the web code-exchange proxy; defaults to `mobile-development-client`.
 - `CORS_ORIGIN`: allowed browser origin; defaults to `http://localhost:8081`.
 
 API and mobile logs use the shared structured logger in `libs/logging`. Set
@@ -73,7 +74,7 @@ resource server.
   `NODE_ENV=development` and configure `DATABASE_URL` before running it.
 - `npm run test --workspace=api` runs the API contract tests.
 - `npm run typecheck --workspace=api` validates TypeScript without emitting files.
-- `npm run api:build` generates Prisma and library artifacts, then emits the API to `dist/apps/api`.
+- `npm run api:build` generates Prisma and OAuth2 library artifacts, then emits the API to `dist/apps/api`.
 - `npm run dev` starts the API, mobile app, and MongoDB through the C# Aspire 17 AppHost in `AppHost/`.
 
 ### OAuth2 architecture
@@ -81,14 +82,15 @@ resource server.
 The API is an OAuth2 resource server, not an identity provider. An external
 OAuth2/OIDC provider issues access tokens; the API validates those tokens using
 issuer discovery, audience validation, and cached JWKS keys through
-`express-oauth2-jwt-bearer`. It does not store client secrets or passwords.
+the `oauth2` workspace library. The library uses
+`express-oauth2-jwt-bearer` and also provides the web-session endpoints. It does
+not store client secrets or passwords.
 
-Protected routes opt into authentication at route registration and receive the
-validated claims on `request.auth`. Keep provider-specific behavior inside
-`src/auth/middleware.ts`; route handlers should consume claims and remain
-independent of Auth0, Entra, Okta, or another provider. Tests can inject an
-`AuthMiddleware` through `createApp` without contacting a real identity
-provider.
+Protected routes receive the validated claims on `request.auth`. Keep
+provider-specific behavior inside the `oauth2` library; route handlers should
+remain independent of Auth0, Entra, Okta, or another provider. Tests can inject
+the library's `AuthMiddleware` through `createApp` without contacting a real
+identity provider.
 
 Protected routes fail closed with `503 auth_not_configured` if the provider
 settings are removed. Never replace that behavior with a development token

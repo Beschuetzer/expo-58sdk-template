@@ -1,7 +1,12 @@
 import express, { type ErrorRequestHandler, type Express } from 'express';
 import { randomUUID } from 'node:crypto';
+import {
+  createOAuth2Middleware,
+  createOAuth2Router,
+  type AuthMiddleware,
+  type OAuth2Logger,
+} from 'oauth2';
 
-import { createOAuth2Middleware, type AuthMiddleware } from './auth/middleware';
 import { loadConfig, type ApiConfig } from './config/env';
 import {
   configureApiLogging,
@@ -10,11 +15,6 @@ import {
   logInfo,
   logWarn,
 } from './logging';
-import {
-  clearBffSession,
-  exchangeBffCode,
-  refreshBffSession,
-} from './routes/bffAuth';
 import { createHealthRoute, type DatabaseHealth } from './routes/health';
 import { meRoute } from './routes/me';
 import { createMobileLogsRouter } from './routes/mobileLogs';
@@ -24,6 +24,12 @@ export type CreateAppOptions = {
   databaseHealth?: DatabaseHealth;
 };
 
+const oauth2Logger: OAuth2Logger = {
+  debug: logDebug,
+  info: logInfo,
+  warn: logWarn,
+};
+
 export function createApp(
   config: ApiConfig = loadConfig(),
   options: CreateAppOptions = {},
@@ -31,7 +37,8 @@ export function createApp(
   configureApiLogging(config.logLevel);
   const app = express();
   const authMiddleware =
-    options.authMiddleware ?? createOAuth2Middleware(config);
+    options.authMiddleware ??
+    createOAuth2Middleware(config.oauth2, oauth2Logger);
 
   app.disable('x-powered-by');
   app.use((request, response, next) => {
@@ -87,15 +94,14 @@ export function createApp(
   });
   app.use(express.json());
   app.get('/health', createHealthRoute(config, options.databaseHealth));
-  app.post('/auth/token', (request, response, next) => {
-    exchangeBffCode(request, response, config).catch(next);
-  });
-  app.post('/auth/refresh', (request, response, next) => {
-    refreshBffSession(request, response, config).catch(next);
-  });
-  app.post('/auth/logout', (request, response) => {
-    clearBffSession(request, response, config);
-  });
+  app.use(
+    '/auth',
+    createOAuth2Router({
+      config: config.oauth2,
+      environment: config.environment,
+      logger: oauth2Logger,
+    }),
+  );
   app.get('/auth/session', authMiddleware, (_request, response) => {
     response.status(204).end();
   });

@@ -7,7 +7,7 @@
     "libs/*"
   ],
   "scripts": {
-    "api:build": "npm run prisma:generate --workspace=api && npm run build --workspace=libs/shared-types && npm run build --workspace=libs/logging && npm run build --workspace=api",
+    "api:build": "npm run prisma:generate --workspace=api && npm run build --workspace=libs/shared-types && npm run build --workspace=libs/logging && npm run build --workspace=oauth2 && npm run build --workspace=api",
     "api:start": "node dist/apps/api/main.js",
     "init": "node scripts/init.js",
     "test:init": "node --test scripts/init.test.js",
@@ -23,10 +23,10 @@
     "lint": "eslint . --fix",
     "lint:check": "eslint .",
     "start": "npm run dev",
-    "test:all": "npm run test --workspace=libs/logging && npm run test --workspace=api && npm run test --workspace=apps/mobile && npm run test:init",
+    "test:all": "npm run test --workspace=libs/logging && npm run test --workspace=oauth2 && npm run test --workspace=api && npm run test --workspace=apps/mobile && npm run test:init",
     "test:coverage": "npm run test:coverage --workspace=apps/mobile",
     "test": "npm run test --workspace=apps/mobile",
-    "typecheck": "npm run typecheck --workspace=libs/shared-types && npm run typecheck --workspace=libs/logging && npm run typecheck --workspace=apps/mobile && npm run typecheck --workspace=api",
+    "typecheck": "npm run typecheck --workspace=libs/shared-types && npm run typecheck --workspace=libs/logging && npm run typecheck --workspace=oauth2 && npm run typecheck --workspace=oauth2-mobile && npm run typecheck --workspace=apps/mobile && npm run typecheck --workspace=api",
     "validate:mobile": "npm run validate --workspace=apps/mobile"
   },
   "jest": {
@@ -67,8 +67,6 @@
   "dependencies": {
     "@prisma/client": "^5.22.0",
     "express": "^4.21.2",
-    "express-oauth2-jwt-bearer": "^1.7.1",
-    "jose": "^4.15.9",
     "prisma": "^5.22.0",
     "zod": "^3.23.8"
   },

@@ -5,11 +5,13 @@ import {
   GluestackUIProvider,
   ThemeAwareAppUiProvider,
 } from 'theme-aware-expo-58';
+import { OAuth2AuthProvider } from 'oauth2-mobile';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useCallback, useEffect, type ReactNode } from 'react';
 import 'react-native-reanimated';
 
 import { useColorScheme } from '@/components/useColorScheme';
+import { setupOAuth2Mobile } from '@/features/auth/setup';
 import {
   getThemeAwareMessage,
   I18nProvider,
@@ -18,6 +20,8 @@ import {
 import { ThemeModeProvider, useThemeMode } from '@/utils/theme';
 
 import '../global.css';
+
+setupOAuth2Mobile();
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -56,9 +60,11 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <I18nProvider>
         <ThemeModeProvider>
-          <AppUiProviders>
-            <RootLayoutNav />
-          </AppUiProviders>
+          <OAuth2AuthProvider>
+            <AppUiProviders>
+              <RootLayoutNav />
+            </AppUiProviders>
+          </OAuth2AuthProvider>
         </ThemeModeProvider>
       </I18nProvider>
     </GestureHandlerRootView>

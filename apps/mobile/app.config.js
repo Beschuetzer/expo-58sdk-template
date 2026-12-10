@@ -1,4 +1,8 @@
-const requiredServiceUrls = ['EXPO_PUBLIC_API_URL', 'EXPO_PUBLIC_IDP_URL'];
+const requiredAuthConfiguration = [
+  'EXPO_PUBLIC_API_URL',
+  'EXPO_PUBLIC_IDP_URL',
+  'EXPO_PUBLIC_OAUTH_CLIENT_ID',
+];
 
 function validateBuildServiceUrls(environment) {
   const isProductionOrEasBuild =
@@ -6,7 +10,7 @@ function validateBuildServiceUrls(environment) {
     environment.EXPO_PUBLIC_ENV?.trim().toLowerCase() === 'production';
   if (!isProductionOrEasBuild) return;
 
-  const missing = requiredServiceUrls.filter(
+  const missing = requiredAuthConfiguration.filter(
     (name) => !environment[name]?.trim(),
   );
   if (missing.length > 0) {

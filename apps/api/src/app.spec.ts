@@ -245,6 +245,17 @@ test('malformed JSON returns a bad request response', async (t) => {
   assert.equal(response.body.status, 'bad_request');
 });
 
+test('OAuth2 routes are mounted from the OAuth2 library', async (t) => {
+  const server = createServer(createApp(loadConfig({})));
+  await listen(server);
+  t.after(() => server.close());
+
+  const response = await postRaw(server, '/auth/token', '{}');
+
+  assert.equal(response.statusCode, 503);
+  assert.equal(response.body.status, 'auth_not_configured');
+});
+
 test('protected routes can use an injected authentication adapter', async (t) => {
   const authenticated: RequestHandler = (request, _response, next) => {
     request.auth = {
@@ -273,9 +284,9 @@ test('configuration uses defaults and validates the port', () => {
     host: '0.0.0.0',
     port: 4200,
     databaseUrl: undefined,
-    oauthClientId: 'mobile-development-client',
     corsOrigin: 'http://localhost:8081',
     oauth2: {
+      clientId: 'mobile-development-client',
       issuerBaseUrl: undefined,
       audience: undefined,
       requiredScopes: [],

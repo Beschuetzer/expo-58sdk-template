@@ -3,7 +3,8 @@
   "private": true,
   "dependencies": {
     "@expo-58sdk-template/logging": "*",
-    "@expo-58sdk-template/shared-types": "*"
+    "@expo-58sdk-template/shared-types": "*",
+    "oauth2": "*"
   },
   "scripts": {
     "start:dev": "node --import tsx --watch src/main.ts",

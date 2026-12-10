@@ -1,5 +1,5 @@
 {
-  "name": "expo-58sdk-template",
+"name": "expo-58sdk-template",
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
@@ -45,6 +45,7 @@
     "react-native-web": "~0.21.4",
     "react-native-worklets": "0.13.0",
     "reanimated-color-picker": "^5.1.4",
+    "oauth2-mobile": "*",
     "theme-aware-expo-58": "*"
   },
   "devDependencies": {

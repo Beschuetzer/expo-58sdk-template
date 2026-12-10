@@ -6,6 +6,7 @@ const environmentNames = [
   'EXPO_PUBLIC_API_URL',
   'EXPO_PUBLIC_ENV',
   'EXPO_PUBLIC_IDP_URL',
+  'EXPO_PUBLIC_OAUTH_CLIENT_ID',
 ];
 const originalEnvironment = Object.fromEntries(
   environmentNames.map((name) => [name, process.env[name]]),
@@ -32,7 +33,7 @@ test('production builds require both service URLs', () => {
   process.env.EXPO_PUBLIC_ENV = 'production';
 
   expect(() => appConfig({ config: {} })).toThrow(
-    'Production and EAS builds require EXPO_PUBLIC_API_URL, EXPO_PUBLIC_IDP_URL.',
+    'Production and EAS builds require EXPO_PUBLIC_API_URL, EXPO_PUBLIC_IDP_URL, EXPO_PUBLIC_OAUTH_CLIENT_ID.',
   );
 });
 
@@ -40,7 +41,7 @@ test('EAS builds require both service URLs', () => {
   process.env.EAS_BUILD = 'true';
 
   expect(() => appConfig({ config: {} })).toThrow(
-    'Production and EAS builds require EXPO_PUBLIC_API_URL, EXPO_PUBLIC_IDP_URL.',
+    'Production and EAS builds require EXPO_PUBLIC_API_URL, EXPO_PUBLIC_IDP_URL, EXPO_PUBLIC_OAUTH_CLIENT_ID.',
   );
 });
 
@@ -49,6 +50,7 @@ test('configured production builds include the notifications plugin', () => {
   process.env.EAS_BUILD_PROFILE = 'production';
   process.env.EXPO_PUBLIC_API_URL = 'https://api.example.test';
   process.env.EXPO_PUBLIC_IDP_URL = 'https://identity.example.test';
+  process.env.EXPO_PUBLIC_OAUTH_CLIENT_ID = 'mobile-client';
 
   const result = appConfig({ config: {} });
 
@@ -75,6 +77,7 @@ test('EAS builds do not add local development build properties', () => {
   process.env.EXPO_PUBLIC_ENV = 'development';
   process.env.EXPO_PUBLIC_API_URL = 'https://api.example.test';
   process.env.EXPO_PUBLIC_IDP_URL = 'https://identity.example.test';
+  process.env.EXPO_PUBLIC_OAUTH_CLIENT_ID = 'mobile-client';
 
   const result = appConfig({ config: {} });
 

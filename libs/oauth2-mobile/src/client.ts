@@ -1,4 +1,5 @@
 import type { DiscoveryDocument } from 'expo-auth-session';
+import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 import { throwIfAborted } from './abort';
@@ -28,8 +29,14 @@ const configuredOAuthScopes = (
 export const MOBILE_OAUTH_SCOPES = Array.from(
   new Set([...configuredOAuthScopes, 'offline_access']),
 );
+const configuredAppScheme = Constants.expoConfig?.scheme;
+const defaultOAuthScheme = Array.isArray(configuredAppScheme)
+  ? configuredAppScheme[0]
+  : configuredAppScheme;
 export const MOBILE_OAUTH_SCHEME =
-  process.env.EXPO_PUBLIC_OAUTH_SCHEME?.trim() || 'relationshipapp';
+  process.env.EXPO_PUBLIC_OAUTH_SCHEME?.trim() ||
+  defaultOAuthScheme ||
+  'expo-58sdk-template';
 export const MOBILE_OAUTH_POST_LOGOUT_REDIRECT_URI =
   process.env.EXPO_PUBLIC_OAUTH_POST_LOGOUT_REDIRECT_URI?.trim();
 

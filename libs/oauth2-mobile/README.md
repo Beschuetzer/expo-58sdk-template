@@ -44,7 +44,7 @@ application.
 | `EXPO_PUBLIC_OAUTH_CLIENT_ID` | Public OAuth client ID. |
 | `EXPO_PUBLIC_OAUTH_AUDIENCE` | Optional API audience; defaults to `<issuer>/resources/api`. |
 | `EXPO_PUBLIC_OAUTH_SCOPES` | Optional space- or comma-separated scopes. The package always adds `offline_access`. |
-| `EXPO_PUBLIC_OAUTH_SCHEME` | App redirect scheme; defaults to `relationshipapp`. |
+| `EXPO_PUBLIC_OAUTH_SCHEME` | App redirect scheme; defaults to the Expo-configured scheme, then `expo-58sdk-template`. |
 | `EXPO_PUBLIC_OAUTH_POST_LOGOUT_REDIRECT_URI` | Optional provider logout redirect override. |
 
 The mobile app uses PKCE with `S256`; no client secret belongs in Expo config.
