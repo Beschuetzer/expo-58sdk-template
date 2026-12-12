@@ -2,7 +2,7 @@ import React from 'react';
 import { expect, jest, test } from '@jest/globals';
 import renderer, { act } from 'react-test-renderer';
 
-import TabLayout from './_layout';
+import TabLayout from '../../../app/(tabs)/_layout';
 
 jest.mock('expo-symbols', () => ({
   SymbolView: 'SymbolViewHost',

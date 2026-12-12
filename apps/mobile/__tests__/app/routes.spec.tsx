@@ -2,10 +2,10 @@ import { afterEach, expect, jest, test } from '@jest/globals';
 import { act, create } from 'react-test-renderer';
 import { Platform } from 'react-native';
 
-import RootHtml from './+html';
-import NotFoundScreen from './+not-found';
-import HomeScreen from './(tabs)/index';
-import ModalScreen from './modal';
+import RootHtml from '../../app/+html';
+import NotFoundScreen from '../../app/+not-found';
+import HomeScreen from '../../app/(tabs)/index';
+import ModalScreen from '../../app/modal';
 
 jest.mock('expo-router', () => ({
   Link: 'RouterLinkHost',

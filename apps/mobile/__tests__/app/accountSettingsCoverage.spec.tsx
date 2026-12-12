@@ -2,7 +2,7 @@ import { expect, jest, test } from '@jest/globals';
 import { act, create } from 'react-test-renderer';
 import { SCREEN_BACKGROUND_OPTIONS } from 'theme-aware-expo-58';
 
-import SettingsScreen from './(tabs)/(account)/SettingsScreen';
+import SettingsScreen from '../../app/(tabs)/(account)/SettingsScreen';
 
 import { useI18n } from '@/utils/i18n';
 import { useThemeMode } from '@/utils/theme';

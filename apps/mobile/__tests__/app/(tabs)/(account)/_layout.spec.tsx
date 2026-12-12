@@ -2,7 +2,9 @@ import React from 'react';
 import { expect, jest, test } from '@jest/globals';
 import renderer, { act } from 'react-test-renderer';
 
-import AccountLayout, { unstable_settings } from './_layout';
+import AccountLayout, {
+  unstable_settings,
+} from '../../../../app/(tabs)/(account)/_layout';
 
 jest.mock('@expo/vector-icons/FontAwesome', () => ({
   __esModule: true,

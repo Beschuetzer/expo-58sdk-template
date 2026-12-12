@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import AccountScreen from './(tabs)/(account)/AccountScreen';
+import AccountScreen from '../../app/(tabs)/(account)/AccountScreen';
 
 import { logError } from '@/utils/logging';
 

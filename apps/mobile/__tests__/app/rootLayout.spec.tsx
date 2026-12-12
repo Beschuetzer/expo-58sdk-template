@@ -5,7 +5,7 @@ import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 
-import RootLayout from './_layout';
+import RootLayout from '../../app/_layout';
 
 import { useColorScheme } from '@/components/useColorScheme';
 import { setupOAuth2Mobile } from '@/features/auth/setup';
@@ -51,7 +51,7 @@ jest.mock('react-native-gesture-handler', () => ({
 }));
 
 jest.mock('react-native-reanimated', () => ({}));
-jest.mock('../global.css', () => ({}));
+jest.mock('../../global.css', () => ({}));
 
 jest.mock('@/components/useColorScheme', () => ({
   useColorScheme: jest.fn(),

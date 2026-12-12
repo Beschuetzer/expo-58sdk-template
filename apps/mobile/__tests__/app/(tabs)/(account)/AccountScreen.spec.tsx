@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { useOAuth2Auth, type OAuth2AuthContextValue } from 'oauth2-mobile';
 
-import AccountScreen from './AccountScreen';
+import AccountScreen from '../../../../app/(tabs)/(account)/AccountScreen';
 
 import { logError } from '@/utils/logging';
 
