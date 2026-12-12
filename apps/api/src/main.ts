@@ -1,18 +1,19 @@
 import { loadConfig } from './config/env';
-import { connectPrisma } from './lib/prisma';
-import { logError, logInfo } from './logging';
+import prisma, { connectPrisma } from './lib/prisma';
+import { logError, logInfo, shutdownApiLogging } from './logging';
 import { createApiServer, startApiServer, stopApiServer } from './server';
 
-if (!process.env.AUTH_AUDIENCE || !process.env.AUTH_ISSUER_BASE_URL) {
-  throw new Error('AUTH_AUDIENCE and AUTH_ISSUER_BASE_URL must be set');
-}
-const config = loadConfig(process.env);
+const config = loadConfig();
 const server = startApiServer(createApiServer(config), config);
-void connectPrisma(config.databaseUrl);
+connectPrisma(config.databaseUrl).catch((error: unknown) => {
+  logError('database_connection_unexpected_failure', { error });
+});
 
 function shutdown(signal: string) {
   logInfo('api_shutdown_started', { signal });
   stopApiServer(server)
+    .then(() => prisma.$disconnect())
+    .then(() => shutdownApiLogging())
     .then(() => process.exit(0))
     .catch((error: unknown) => {
       logError('api_shutdown_failed', { error });

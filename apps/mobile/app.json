@@ -1,14 +1,14 @@
 {
   "expo": {
-    "name": "expo-58sdk-template",
+    "name": "Expo SDK 58 Template",
     "slug": "expo-58sdk-template",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "relationshipapp",
+    "scheme": "com.example.expo58sdktemplate",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
@@ -17,35 +17,34 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false,
-      "package": "com.beschuetzer.expo58sdktemplate"
+      "package": "com.example.expo58sdktemplate",
+      "predictiveBackGestureEnabled": false
     },
     "web": {
+      "bundler": "metro",
       "output": "server",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      "expo-router",
       [
-        "expo-build-properties",
+        "expo-localization",
         {
-          "android": {
-            "cmakeVersion": "4.1.2"
-          }
+          "supportedLocales": ["en", "es", "de"]
         }
       ],
-      "expo-router",
+      "expo-secure-store",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff"
         }
       ]
     ],
     "experiments": {
-      "typedRoutes": true,
-      "reactCompiler": true
+      "typedRoutes": true
     }
   }
 }

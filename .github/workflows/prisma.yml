@@ -31,4 +31,4 @@ jobs:
       - run: npm ci
       - run: npx prisma validate --schema=apps/api/prisma/schema.prisma
       - run: npx prisma generate --schema=apps/api/prisma/schema.prisma
-      - run: npx jest --config package.json --runInBand --watchAll=false --forceExit apps/mobile
+      - run: npx jest --config package.json --runInBand --watchAll=false --forceExit --coverage

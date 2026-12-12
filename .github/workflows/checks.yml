@@ -34,16 +34,17 @@ jobs:
         run: npm run lint:check
 
       - name: Validate Expo configuration
-        run: npm run validate:mobile
+        run: npx expo config --type public
+        working-directory: apps/mobile
 
       - name: Generate Prisma client
         run: npx prisma generate --schema=apps/api/prisma/schema.prisma
 
       - name: Run API tests
-        run: npx nx run api:test --outputStyle=static
+        run: npm run test --workspace=api
 
       - name: Run mobile tests with coverage
-        run: npm run test:coverage
+        run: npx jest --config package.json --runInBand --watchAll=false --forceExit --coverage
 
       - name: Enforce mobile coverage threshold
         run: |
@@ -85,7 +86,11 @@ jobs:
           if-no-files-found: error
 
       - name: Run typechecks
-        run: npm run typecheck -- --outputStyle=static
+        run: |
+          npm run typecheck --workspace=libs/shared-types
+          npm run typecheck --workspace=libs/logging
+          npx tsc --noEmit --project apps/mobile/tsconfig.json
+          npm run typecheck --workspace=api
 
       - name: Build Node services
-        run: npm run build -- --outputStyle=static
+        run: npm run build

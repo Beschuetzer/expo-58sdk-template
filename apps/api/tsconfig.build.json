@@ -7,7 +7,7 @@
         "../../dist/libs/shared-types/index.d.ts"
       ],
       "@expo-58sdk-template/logging": [
-        "../../libs/logging/dist/index.d.ts"
+        "../../dist/libs/logging/index.d.ts"
       ]
     }
   },

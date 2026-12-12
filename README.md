@@ -1,6 +1,8 @@
-## Expo SDK 58 Nx Starter Monorepo
+## Expo 58 Aspire Starter Monorepo
 
-A neutral Expo SDK 58 starter shell managed by Nx, with a minimal Node.js backend and an external beta OIDC provider.
+A neutral Expo SDK 58 starter shell orchestrated by a C# Aspire 17 AppHost, with a minimal Node.js backend and a local OIDC identity server for development. Deployed builds can use the hosted identity provider.
+
+The base workspace requires Node.js `>=22.13.0 <23` and npm `>=10`. The full local Aspire stack also runs the identity server, which requires Node.js `>=22.20.0`; use `>=22.20.0 <23` for local development.
 
 ## AI / LLM onboarding
 
@@ -9,32 +11,35 @@ This repository is intentionally structured for AI-assisted development and exte
 - The mobile app must remain internationalized. All visible user text goes through the translation map in `apps/mobile/utils/i18n.tsx`.
 - The mobile app supports system, light, and dark themes. New UI should be theme-aware and should not assume a single fixed color scheme.
 - Shared contracts live in `libs/shared-types/src` and should be reused across apps instead of duplicated.
-- The API and mobile app remain separate from the externally managed identity provider.
+- The API and mobile app each have separate responsibilities and should stay decoupled from the hosted identity provider.
 
 For detailed repo instructions, see [AGENTS.md](AGENTS.md).
 
 ## Projects
 
-- `mobile`: Expo Router app in `apps/mobile`, using Expo SDK 58 and gluestack UI v1.
+- `mobile`: Expo Router app in `apps/mobile`, using Expo SDK 58, NativeWind v4, and Gluestack UI v5.
 - `api`: Express-based OAuth2 resource server in `apps/api`.
 - `shared-types`: source-only TypeScript contracts in `libs/shared-types`, consumed by both apps.
+- `logging`: cross-platform structured logger in `libs/logging`, consumed by both apps.
+- `theme-aware-expo-58`: reusable, theme-aware mobile components in `libs/theme-aware-expo-58`, consumed by the mobile app.
 
 The API currently exposes public `GET /health` and protected `GET /api/v1/me`
-on port `4200` by default.
+on port `4200`.
 
-The API validates tokens from the configured beta identity provider using its
-OIDC discovery and JWKS metadata. Set the issuer once in `apps/api/.env`; mobile
-startup and the initializer reuse that value.
+Identity-provider settings are configured centrally in `AppHost/Program.cs`
+and supplied to both API and Expo. Aspire starts the local identity-server
+submodule by default when `AUTH_ISSUER_BASE_URL` is unset. Set
+`USE_LOCAL_IDENTITY_SERVER=false` or configure a hosted `AUTH_ISSUER_BASE_URL`
+to use the hosted provider instead. The provider publishes discovery and JWKS
+metadata and handles upstream authentication without exposing provider secrets
+to the mobile app.
 
-### Security posture
-
-Identity management is provided externally; this workspace does not contain
-an identity server or store user credentials.
-
-Run `npm run dev` to start the mobile app and API. The home screen's
-authenticated-endpoint button uses PKCE with the beta identity provider, stores
-the resulting access token in native SecureStore, and calls `GET /api/v1/me`
-with the Bearer token.
+Run `npm run dev` to start the local Aspire stack. AppHost uses the local
+identity server by default unless a hosted issuer or
+`USE_LOCAL_IDENTITY_SERVER=false` is configured. The login tab opens the
+provider's PKCE sign-in flow on first use, stores the resulting access token in
+native SecureStore, and the API validates the Bearer token with
+`GET /api/v1/me`.
 
 Native access tokens are refreshed with rotating refresh tokens stored in
 SecureStore. Web builds keep both tokens behind HttpOnly cookies managed by the
@@ -50,11 +55,37 @@ mobile app. Keep this library limited to platform-independent TypeScript types:
 it must not import React Native, Expo, Node runtime modules, or application
 implementation code.
 
-The development typechecks resolve the library source directly. Production API
-builds first emit declaration files for the library and then consume those
-declarations through the Nx project dependency. Add a new contract under a
-focused folder such as `src/lib/api`, export it from the library entry point,
-and run `npx nx run shared-types:typecheck` plus the affected app typechecks.
+Development typechecks resolve library source directly. Production API builds
+compile the shared libraries before the API so their declaration files are
+available. Add a new contract under a focused folder such as `src/lib/api`,
+export it from the library entry point, then run `npm run typecheck`.
+
+## Logging
+
+Mobile and API logs use the reusable structured logger in `libs/logging`.
+`LOG_LEVEL` controls the API, while Expo uses `EXPO_PUBLIC_LOG_LEVEL` because
+only `EXPO_PUBLIC_*` variables are available in the mobile bundle. Supported
+levels are `debug`, `info`, `warn`, `error`, and `silent`; the selected level
+is the minimum severity emitted (for example, `warn` emits warnings and
+errors). The API defaults to `debug` in development and `info` in production.
+Mobile defaults to `debug` in development and `warn` in production. The
+AppHost supplies both local log levels from `AppHost/Program.cs`. Production
+API and EAS builds use their deployment configuration. Mobile public
+environment values are included in the client bundle, so never put credentials
+or other secrets in them. The logger emits structured JSON and redacts common
+credential and personal-data fields. Application logs should still avoid
+including request bodies, tokens, claims, or raw user identifiers.
+
+For local development, Aspire starts Grafana with the OpenTelemetry LGTM
+backend at `http://localhost:3000` (login: `admin` / `admin`). The API exports
+structured logs over OTLP/HTTP only in development, and exposes an
+authenticated mobile-log endpoint only in that environment. The mobile app
+queues logs in memory and relays batches through it, and the API forwards both
+API and mobile logs to the local OTLP receiver. This keeps the unauthenticated
+collector bound to the local development environment instead of exposing it to
+the LAN. Configure `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` to override the API's
+development receiver URL. The mobile relay is enabled in development, and
+queued logs are sent after authentication is available.
 
 ## Mobile Architecture
 
@@ -63,8 +94,9 @@ Mobile code is organized by responsibility:
 - `app`: Expo Router screens and navigation composition.
 - `features`: product capabilities with their API functions, query hooks, and feature tests.
 - `components`: reusable UI, domain-independent hooks, and shared services.
-- `components/ui`: theme-aware primitives such as `ThemeAwareSurface`,
-  `ThemeAwareText`, and `ThemeAwareHeading`.
+- `libs/theme-aware-expo-58`: reusable Gluestack UI v5 components and theme
+  helpers. The app's root layout connects the library providers to the saved
+  theme mode and locale.
 - `state`: Redux slices for client state and the shared TanStack Query client configuration.
 - `utils`: cross-cutting concerns such as internationalization, theme resolution, storage, and platform helpers.
 
@@ -87,132 +119,125 @@ the root layout. Redux Persist uses the same storage mechanism for client
 state, but the two persisted stores remain separate and independently
 versioned.
 
-The starter home screen includes cache verification controls. Press `Test
-Backend Connection` to fetch and cache the health response, `Read Cached
-Health` to inspect that response without a network request, and `Clear Backend
-Cache` to remove it. Reading the cache after clearing should report a cache
-miss.
+The home screen provides a neutral landing page, and the Settings screen
+demonstrates persisted app preferences. Add product-specific screens and logic
+under `apps/mobile/features/<feature>` and compose navigation with Expo Router.
+NativeWind scans both the app and `libs/theme-aware-expo-58/src`; import shared
+UI components from `theme-aware-expo-58`.
 
 Redux DevTools are enabled in development through
-`redux-devtools-expo-dev-plugin@2.0.0`, compatible with this Expo SDK 58
-template. After starting the mobile app, press `Shift+M` in the
+`redux-devtools-expo-dev-plugin@2.0.0`, which supports Expo SDK 58. After starting the mobile app, press `Shift+M` in the
 Expo CLI and choose `Open devtools plugin - redux-devtools-expo-dev-plugin`.
 The enhancer is disabled in production builds.
 
 ### Lists
 
-`@shopify/flash-list` v2 is installed and used by the home screen. Use it for
-data-driven lists and provide a stable `keyExtractor`; v2 measures item sizes
-automatically. Prefer the shared theme-aware primitives for list rows so light
-and dark mode behavior stays consistent across screens.
+`@shopify/flash-list` is already installed for data-driven screens. Use it
+for data-driven lists, provide a stable `keyExtractor`, and set an
+`estimatedItemSize`. Prefer the shared theme-aware primitives for list rows so
+light and dark mode behavior stays consistent across screens.
 
 ## Local Development
 
-Expo SDK 58 requires Node.js `^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0`.
+The separately maintained identity server is included at
+`apps\identity-server` as a Git submodule. A recursive clone initializes it
+immediately:
 
-Install dependencies once:
-
-```bash
-npm install
+```powershell
+git clone --recurse-submodules <template-repo-url>
 ```
 
-When starting from a clone, initialize the deployment identity before building:
+With a plain clone, `npm run init` initializes the pinned submodule before
+starting the project setup prompts. If you only want to initialize the
+submodule without running the project initializer, use:
+
+```powershell
+git submodule update --init --recursive
+```
+
+The template pins an exact identity-server commit; `.gitmodules` uses `main` as
+the update hint. To advance the pin, first commit and push the identity-server
+changes, then update and commit the submodule pointer:
+
+```powershell
+git submodule update --remote -- apps\identity-server
+git add apps\identity-server
+git commit -m "Update identity-server submodule"
+```
+
+The identity server remains a separate npm project and is intentionally not
+included in the template's npm workspaces. Run the initializer to configure
+the app, initialize the submodule, and install dependencies for both the root
+workspaces and identity server, then generate the identity server's Prisma
+clients:
 
 ```bash
 npm run init
 ```
 
-The initializer assigns the Expo name, slug, deep-link scheme, iOS bundle ID,
-Android package, EAS project ID, and API/OIDC URLs. It creates the API
-environment file if missing and updates its OIDC issuer and audience. The
-audience is derived as `<issuer>/resources/api` and written to API configuration,
-the local mobile environment on startup, and preview/production EAS profiles.
-Database credentials, OAuth client configuration, EAS authentication, and
-other production secrets must still be supplied separately.
+Starting the local stack also requires the .NET 10 SDK and a Docker-compatible
+container runtime.
 
-Start Expo and the backend together:
+The initializer assigns the Expo name, slug, deep-link scheme, iOS bundle ID,
+Android package, and production API/OIDC URLs. If no valid EAS project ID is
+configured, it runs EAS CLI to create or link a project and writes the UUID to
+the app config; sign in to Expo or choose an account when prompted. It creates
+no local API environment file. It also synchronizes the API audience and
+OAuth callback scheme in both EAS profiles. Local API, OAuth, and Expo settings
+are defined in `AppHost/Program.cs`; production credentials and other secrets
+must still be supplied through deployment configuration.
+You can rerun `npm run init` to revise these settings; an existing valid EAS
+project ID is retained.
+
+Start the API, Expo, and MongoDB together:
 
 ```bash
 npm run dev
 ```
 
-On Windows, this opens separate PowerShell windows for Expo and the API so each
-process keeps its own logs and interactive output. Close either window to stop
-that process. On other platforms, both commands run in the current terminal.
-To change the local API port, set `PORT` in `apps/api/.env`; `npm run dev`
-passes that port to the API and uses it for the mobile app's API URL as well.
+This runs the C# Aspire 17 AppHost in `AppHost/`. Aspire starts a MongoDB
+single-member replica set with a persistent data volume, then starts the local
+identity server, API, and mobile app. The local identity server is selected by
+default when `AUTH_ISSUER_BASE_URL` is unset. To use the hosted provider,
+configure its `AUTH_ISSUER_BASE_URL` or explicitly disable local identity:
 
-Start either project independently:
-
-```bash
-npm run api
-npm run mobile
+```powershell
+$env:USE_LOCAL_IDENTITY_SERVER = 'false'
+npm run dev
 ```
 
-The normal mobile command runs Expo directly via `npm --prefix apps/mobile`
-instead of Nx, so Expo Go's QR code and interactive keyboard shortcuts (`a`,
-`w`, `r`, `?`, etc.) work reliably on Windows terminals. To force a clean Metro
-rebuild when troubleshooting, run:
+In local identity mode, Aspire runs the identity server on port `3100`, uses a
+separate `identity_server` database in the persistent MongoDB resource, and
+configures the API and Expo to use the same LAN-reachable issuer. It reads the
+OAuth redirect scheme from `apps/mobile/app.json`, so the scheme selected by
+`npm run init` is registered automatically. The Aspire dashboard provides each
+resource's logs and an interactive terminal for the Expo process. See
+[setup-local-identity.md](setup-local-identity.md) for configuration overrides
+and current submodule limitations.
 
-```bash
-npm --prefix apps/mobile run dev:clear
-```
+The AppHost exposes an interactive terminal for Expo, so its QR code and
+keyboard shortcuts (`a`, `w`, `r`, `?`, etc.) remain available.
 
-### Mobile Networking and OAuth
+The mobile app's `Test Backend Connection` button calls the API health endpoint.
+`AppHost/Program.cs` supplies API and OAuth settings to both resources.
+AppHost detects a usable LAN IPv4 address and injects the API URL directly into
+Expo, so no generated `.env` file or separate mobile setup script is needed.
+To override the detected address (for example, when using a custom network),
+set `EXPO_PUBLIC_API_URL` in the AppHost configuration.
 
-The mobile app calls the API directly. `EXPO_PUBLIC_API_URL`, when set, is the
-base URL used by the app for API requests. Otherwise, development uses
-`http://EXPO_PUBLIC_IP_ADDRESS:EXPO_PUBLIC_PORT_NUMBER` (port `4200` by
-default). `EXPO_PUBLIC_IP_ADDRESS` is the computer hosting the API, not the
-phone's address:
+Run `npm run init` to populate the EAS `preview` and `production` profiles with
+the production API and identity-provider URLs, OAuth audience, and callback
+scheme. Custom EAS profiles and other production builds must provide
+`EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_IDP_URL`; the mobile config fails early
+if either is missing rather than relying on a hard-coded service URL.
 
-- Web on the host computer and usually the iOS simulator can use
-    `localhost` or `127.0.0.1`.
-- The Android emulator uses `10.0.2.2` to reach the host computer.
-- A physical device needs the host computer's reachable LAN address, such as
-    `192.168.4.39`.
-
-Before Metro starts, `apps/mobile/setup.mjs` detects a non-loopback IPv4 address
-and rewrites `EXPO_PUBLIC_IP_ADDRESS` and `EXPO_PUBLIC_PORT_NUMBER` in
-`apps/mobile/.env`. The port comes from `PORT` in `apps/api/.env` (default
-`4200`), keeping the mobile app and API in sync. Therefore, manually editing the
-IP is not persistent. To use a fixed address, set `EXPO_PUBLIC_API_URL` instead.
-Production and preview builds should use the deployed API URL; the production
-fallback is only a placeholder.
-
-The mobile client initiates OAuth: it discovers the identity provider and
-starts the PKCE authorization request. Native clients exchange the code with
-the identity provider directly. On web, the API BFF exchanges the code and
-refreshes tokens in HttpOnly cookies. The mobile app still needs
-`EXPO_PUBLIC_IDP_URL` to discover the provider. For local development,
-`apps/mobile/setup.mjs` copies `AUTH_ISSUER_BASE_URL` from `apps/api/.env` into
-the mobile environment.
-
-`EXPO_PUBLIC_OAUTH_CLIENT_ID` is required by the mobile auth flow and must match
-the API's `AUTH_CLIENT_ID`. `npm run dev` passes this value from
-`apps/api/.env` to both the API and Expo. If starting the mobile app by itself
-with `npm run mobile`, make sure `EXPO_PUBLIC_OAUTH_CLIENT_ID` is also available
-to Expo with that same value.
-
-`EXPO_PUBLIC_OAUTH_AUDIENCE` defaults to
-`${EXPO_PUBLIC_IDP_URL}/resources/api`, and the OAuth scopes have a built-in
-default; set either explicitly only when the identity provider configuration
-differs. `EXPO_PUBLIC_OAUTH_SCHEME` defaults to `expo50sdktemplate`, matching
-the current `scheme` in `apps/mobile/app.json`. If you change the app's deep
-link scheme, keep this variable and the `app.json` scheme identical. The scheme
-is used for native OAuth callbacks and invitation links. Logout returns to the
-separate `/oauth/logout` route, which navigates to Account instead of waiting on
-the sign-in callback. Register the resulting logout redirect URI with the
-identity provider: for the default native scheme it is
-`expo50sdktemplate://oauth/logout`. If setting
-`EXPO_PUBLIC_OAUTH_POST_LOGOUT_REDIRECT_URI`, point it to a registered logout
-destination rather than `/oauth/callback`.
-
-The mobile template includes a typed i18n provider with English and Spanish
-starter translations. The device locale selects the initial language, and the
-language selector in the Settings tab persists the user's choice with
-AsyncStorage. Add new messages in `apps/mobile/utils/i18n.tsx` and reference
-them with `useI18n().t('section.key')` instead of hard-coding user-facing text.
+The mobile app includes a typed i18n provider with English, Spanish, and German
+translations. The device locale selects the initial language, and the language
+selector in the Settings tab persists the user's choice with AsyncStorage. Add
+new messages for all supported languages in `apps/mobile/utils/i18n.tsx` and
+reference them with `useI18n().t('section.key')` instead of hard-coding
+user-facing text. Android's native date and time picker uses the Android system
+or per-app language for its calendar contents.
 
 Theme support is provided by `apps/mobile/utils/theme.tsx`. The Settings tab
 allows users to choose System, Light, or Dark mode, and the choice is persisted
@@ -221,94 +246,49 @@ the tab bar, and legacy themed components. Use `useColorScheme()` or
 `useThemeMode()` for theme-aware behavior, and avoid fixed light-only colors in
 new screens.
 
+The Settings tab also provides five screen background choices: None, a
+theme-aware solid color, or a subtle Default, Futuristic, or Classic wallpaper.
+The selected background and color persist with AsyncStorage and apply to screens
+that use `ThemeAwareScreen`.
+
+Tile gradients can be customized by angle, color stops, stop positions, and
+opacity. These preferences are stored locally through Redux Persist.
+
 ### Mobile releases
 
 Pull requests run check-only ESLint plus `expo config` and `expo-doctor`.
 Production mobile builds are started manually from the GitHub Actions `Mobile
 release` workflow. Configure the real EAS project ID in `apps/mobile/app.json`
 and add an `EXPO_TOKEN` repository secret before starting a build; the workflow
-offers Android, iOS, and combined production builds.
+offers Android, iOS, and combined production builds. To start both platform
+builds from the repository root, run `npm run build:production`; it uses the
+`production` profile in `apps/mobile/eas.json`. Run
+`npm run build-and-submit:production:android` to build and auto-submit Android
+with that profile. Submissions go to the internal track as drafts and are not
+published automatically.
 
-EAS cloud builds do not read local `.env` files. The build profiles in
-`apps/mobile/eas.json` select the matching EAS environments: `development`,
-`preview`, and `production`. Configure the following values for the environment
-selected by the build profile:
+### Push notifications
 
-- `EXPO_PUBLIC_OAUTH_CLIENT_ID`: required; use the same value as
-    `AUTH_CLIENT_ID` in `apps/api/.env`. It is embedded in the mobile app, so it
-    is public configuration, not a secret.
-- `EXPO_PUBLIC_IDP_URL`: required for mobile OAuth discovery. `npm run init`
-    writes it into the preview and production profile environment; set it in the
-    EAS development environment for development builds.
-- `EXPO_PUBLIC_API_URL`: set this to the API URL reachable by the installed
-    app. `npm run init` writes it into the preview and production profiles. For
-    development builds, set it to a reachable development API if the app will
-    not use the local IP and port fallback.
-- `EXPO_PUBLIC_ENV`: preview and production profiles already set this to
-    `production`; development can use `development`.
-- `EXPO_PUBLIC_OAUTH_SCHEME`: only needed if it differs from the default and
-    `scheme` in `apps/mobile/app.json`.
+The API integrates with the Expo Push Service. Configure FCM and APNs
+credentials for your app's identifiers in EAS before enabling push delivery.
+Keep service-account keys, APNs keys, and device tokens out of source control
+and never place private credentials in `EXPO_PUBLIC_*` variables. See
+[Expo's push-notification setup guide](https://docs.expo.dev/push-notifications/push-notifications-setup/)
+and [FCM V1 setup guide](https://docs.expo.dev/push-notifications/fcm-credentials/)
+for platform-specific instructions.
 
-`EXPO_PUBLIC_OAUTH_AUDIENCE` and `EXPO_PUBLIC_OAUTH_SCOPES` are optional when
-their defaults match the identity provider configuration. `EXPO_PUBLIC_IP_ADDRESS`
-and `EXPO_PUBLIC_PORT_NUMBER` are for local development; a build with
-`EXPO_PUBLIC_API_URL` does not need them.
-
-Add `EXPO_PUBLIC_OAUTH_CLIENT_ID` as a plain-text variable in each EAS
-environment, using the value from `apps/api/.env`. For example, run these
-commands from `apps/mobile`, replacing `YOUR_AUTH_CLIENT_ID` with that value:
+## Workspace Commands
 
 ```bash
-npx --yes eas-cli@latest env:set --name EXPO_PUBLIC_OAUTH_CLIENT_ID --value "YOUR_AUTH_CLIENT_ID" --environment development --visibility plaintext
-npx --yes eas-cli@latest env:set --name EXPO_PUBLIC_OAUTH_CLIENT_ID --value "YOUR_AUTH_CLIENT_ID" --environment preview --visibility plaintext
-npx --yes eas-cli@latest env:set --name EXPO_PUBLIC_OAUTH_CLIENT_ID --value "YOUR_AUTH_CLIENT_ID" --environment production --visibility plaintext
-```
-
-The `preview` build uses the preview environment, and the release workflow's
-production build uses the production environment. If the client ID or issuer
-URL is missing, mobile authentication fails at startup. If the API URL is
-missing for a production build, API requests use the placeholder URL.
-
-## VS Code Debugging
-
-The repository includes checked-in launch profiles under `.vscode`. They run
-the API from TypeScript with source maps, so breakpoints can be set directly in
-`apps/api/src`.
-
-1. Open the Run and Debug view.
-2. Choose `Debug API` to start the API.
-3. Set breakpoints in a route or authentication middleware and exercise the
-    API from the mobile app or an HTTP client.
-4. Run mobile app via `npm run mobile`
-
-The API profile uses the beta identity issuer and `api` audience. It is intended
-for an emulator, web browser, or HTTP client running on the same machine.
-
-`Debug Expo web` starts the Expo web target and launches it in the VS Code
-JavaScript debugger. Use it when you want to place breakpoints in mobile
-screens, hooks, and API clients. For native Expo Go debugging, use Expo's
-development menu and browser debugger for the running device; the native
-runtime and the web runtime do not share identical platform behavior.
-
-The profile launches the API directly rather than through `npm run dev`, which
-opens detached Windows terminals and prevents VS Code from owning the Node
-debugger session.
-
-## Nx Commands
-
-```bash
-npx nx show projects
-npx nx run shared-types:typecheck
-npx nx run mobile:typecheck
-npx nx run api:typecheck
-npx nx build api
 npm run typecheck
-npm run validate:startup
+npm run test:all
+npm run api:build
+npm run validate:mobile
 ```
 
 ## Mobile Testing
 
-The mobile Jest setup remains under `apps/mobile` and can be run through Nx:
+The mobile Jest setup remains under `apps/mobile`:
 
 ```bash
 npm test
@@ -323,15 +303,13 @@ statements, branches, functions, or lines coverage falls below 90%.
 
 ### API testing
 
-The API suite exercises real local HTTP servers and request/response flows.
-Test doubles are limited to explicit external boundaries, such as an
-unavailable database or an injected authentication adapter, so tests remain
-deterministic without contacting the beta identity provider.
+The API suite exercises real HTTP request/response flows. Test doubles are
+limited to explicit external boundaries, such as an unavailable database or
+an injected authentication adapter, so tests remain deterministic without
+mocking internal route or OAuth logic.
 
-## Production API Configuration
+## Development Configuration
 
-The local API defaults to `HOST=0.0.0.0` and `PORT=4200`. Override either value when serving the API directly:
-
-```powershell
-$env:PORT=4300; npm run api
-```
+The local API port, bind address, OAuth settings, CORS origin, and log levels
+are configured in `AppHost/Program.cs`. Use `npm run dev` to start or restart
+the complete local environment through Aspire.

@@ -1,4 +1,6 @@
 # TODOS
 
-- grab newest components from expo-58sdk-template
-- add code stuff for notifications?
+- set up the account screen like it is in the relationship app.  (test)
+- set up the theme aware stuff in the lib? (test)
+- need to fix the tab bar styling?
+- test the dev stuff again

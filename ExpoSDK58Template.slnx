@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/AppHost/">
+    <Project Path="AppHost/ExpoSDK58Template.AppHost.csproj" />
+  </Folder>
+</Solution>

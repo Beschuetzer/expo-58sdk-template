@@ -6,34 +6,65 @@ const { stdin: input, stdout: output } = require('node:process');
 const readline = require('node:readline/promises');
 
 const root = path.resolve(__dirname, '..');
+const appHostRoot = path.join(root, 'AppHost');
 const rootPackagePath = path.join(root, 'package.json');
 const lockfilePath = path.join(root, 'package-lock.json');
+const aspireConfigPath = path.join(appHostRoot, 'aspire.config.json');
 const sharedTypesPackagePath = path.join(
   root,
   'libs',
   'shared-types',
   'package.json',
 );
+const oauth2PackagePath = path.join(root, 'libs', 'oauth2', 'package.json');
+const oauth2MobilePackagePath = path.join(
+  root,
+  'libs',
+  'oauth2-mobile',
+  'package.json',
+);
+const identityServerRoot = path.join(root, 'apps', 'identity-server');
+const identityServerPackagePath = path.join(identityServerRoot, 'package.json');
+const apiPackagePath = path.join(root, 'apps', 'api', 'package.json');
+const mobilePackagePath = path.join(root, 'apps', 'mobile', 'package.json');
 const mobileAppConfigPath = path.join(root, 'apps', 'mobile', 'app.json');
 const mobileRoot = path.dirname(mobileAppConfigPath);
 const easConfigPath = path.join(root, 'apps', 'mobile', 'eas.json');
-const apiEnvPath = path.join(root, 'apps', 'api', '.env');
-const apiEnvExamplePath = path.join(root, 'apps', 'api', '.env.example');
-const startDevScriptPath = path.join(root, 'scripts', 'start-dev.mjs');
-const startMongoScriptPath = path.join(root, 'scripts', 'start-mongodb.mjs');
-const stopMongoScriptPath = path.join(root, 'scripts', 'stop-mongodb.mjs');
 const sharedTypesReferenceFiles = [
+  path.join(root, 'AGENTS.md'),
+  rootPackagePath,
+  apiPackagePath,
+  path.join(
+    root,
+    'apps',
+    'api',
+    'src',
+    'features',
+    'notifications',
+    'expoPush.ts',
+  ),
+  path.join(root, 'apps', 'api', 'src', 'logging.ts'),
   path.join(root, 'apps', 'api', 'src', 'routes', 'health.ts'),
+  path.join(root, 'apps', 'api', 'src', 'routes', 'mobileLogs.spec.ts'),
   path.join(root, 'apps', 'api', 'tsconfig.build.json'),
   path.join(root, 'apps', 'api', 'tsconfig.json'),
-  path.join(root, 'apps', 'mobile', 'app', '(tabs)', 'index.tsx'),
-  path.join(root, 'apps', 'mobile', 'features', 'backend', 'api.ts'),
-  path.join(root, 'apps', 'mobile', 'tsconfig.json'),
   path.join(root, 'README.md'),
 ];
-const templateSharedTypesName = '@expo-58sdk-template/shared-types';
+const oauth2ReferenceFiles = [
+  path.join(root, 'apps', 'api', 'src', 'app.ts'),
+  path.join(root, 'apps', 'api', 'src', 'app.spec.ts'),
+  path.join(root, 'apps', 'api', 'src', 'config', 'env.ts'),
+  path.join(root, 'apps', 'mobile', 'app', '_layout.tsx'),
+  path.join(root, 'apps', 'mobile', 'features', 'auth', 'setup.ts'),
+];
 const EAS_PROJECT_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EXPO_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const IOS_BUNDLE_IDENTIFIER_PATTERN =
+  /^[A-Za-z0-9][A-Za-z0-9-]*(?:\.[A-Za-z0-9][A-Za-z0-9-]*)+$/;
+const ANDROID_PACKAGE_PATTERN =
+  /^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/;
+const DEEP_LINK_SCHEME_PATTERN = /^[A-Za-z][A-Za-z0-9+.-]*$/;
 
 function isValidEasProjectId(projectId) {
   return (
@@ -91,45 +122,124 @@ function compactIdentifier(value) {
   return value.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
 }
 
-function quoteEnv(value) {
-  return JSON.stringify(value);
+function validateExpoSlug(slug) {
+  if (slug.length > 50 || !EXPO_SLUG_PATTERN.test(slug)) {
+    throw new Error(
+      'Expo slug must be 1-50 lowercase letters or numbers separated by single hyphens.',
+    );
+  }
 }
 
-function readEnvValue(filePath, key) {
-  if (!fs.existsSync(filePath)) return undefined;
-
-  const line = fs
-    .readFileSync(filePath, 'utf8')
-    .split(/\r?\n/)
-    .find((entry) => entry.trimStart().startsWith(`${key}=`));
-  if (!line) return undefined;
-
-  const value = line.slice(line.indexOf('=') + 1).trim();
-  if (value.startsWith('"') && value.endsWith('"')) {
-    return JSON.parse(value);
+function validateIosBundleIdentifier(identifier) {
+  if (!IOS_BUNDLE_IDENTIFIER_PATTERN.test(identifier)) {
+    throw new Error(
+      'iOS bundle identifier must be dot-separated segments beginning with a letter and containing only letters, numbers, or hyphens.',
+    );
   }
-  if (value.startsWith("'") && value.endsWith("'")) {
-    return value.slice(1, -1);
-  }
-  return value || undefined;
 }
 
-function writeIfMissing(filePath, contents) {
-  if (fs.existsSync(filePath)) {
+function validateAndroidPackage(packageName) {
+  if (!ANDROID_PACKAGE_PATTERN.test(packageName)) {
+    throw new Error(
+      'Android package must be dot-separated segments beginning with a letter and containing only letters, numbers, or underscores.',
+    );
+  }
+}
+
+function validateDeepLinkScheme(scheme) {
+  if (!DEEP_LINK_SCHEME_PATTERN.test(scheme)) {
+    throw new Error(
+      'Deep-link scheme must start with a letter and contain only letters, numbers, "+", ".", or "-".',
+    );
+  }
+}
+
+function initializeSubmodules() {
+  const gitmodulesPath = path.join(root, '.gitmodules');
+  if (!fs.existsSync(gitmodulesPath)) {
     return false;
   }
-  fs.writeFileSync(filePath, contents, 'utf8');
+
+  const result = spawnSync(
+    'git',
+    ['submodule', 'update', '--init', '--recursive'],
+    {
+      cwd: root,
+      stdio: 'inherit',
+    },
+  );
+  if (result.error) {
+    throw new Error(
+      `Unable to start Git submodule initialization: ${result.error.message}`,
+    );
+  }
+  if (result.status !== 0) {
+    throw new Error(
+      'Git submodule initialization failed. Run "git submodule update --init --recursive" from the repository root and retry.',
+    );
+  }
+
   return true;
 }
 
-function setEnvValue(filePath, key, value) {
-  const contents = fs.readFileSync(filePath, 'utf8');
-  const entry = `${key}=${quoteEnv(value)}`;
-  const pattern = new RegExp(`^${key}=.*$`, 'm');
-  const updatedContents = pattern.test(contents)
-    ? contents.replace(pattern, entry)
-    : `${contents}${contents.endsWith('\n') ? '' : '\n'}${entry}\n`;
-  fs.writeFileSync(filePath, updatedContents, 'utf8');
+function runNpmCommand(directory, args, label) {
+  const command = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  const result = spawnSync(command, args, {
+    cwd: directory,
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
+  });
+
+  if (result.error) {
+    throw new Error(`Unable to start ${label}: ${result.error.message}`);
+  }
+  if (result.status !== 0) {
+    throw new Error(`${label} failed.`);
+  }
+}
+
+function runNpmInstall(directory, label) {
+  runNpmCommand(
+    directory,
+    ['install', '--no-audit', '--no-fund'],
+    `${label} dependency installation`,
+  );
+}
+
+function ensureIdentityServerPrismaClients() {
+  const generatedClientPaths = ['mongodb', 'postgresql'].map((provider) =>
+    path.join(identityServerRoot, 'src', 'generated', provider, 'index.js'),
+  );
+  if (generatedClientPaths.every((filePath) => fs.existsSync(filePath))) {
+    return;
+  }
+
+  console.log('\nGenerating identity-server Prisma clients...');
+  runNpmCommand(
+    identityServerRoot,
+    ['run', 'prisma:generate'],
+    'Identity-server Prisma client generation',
+  );
+
+  if (!generatedClientPaths.every((filePath) => fs.existsSync(filePath))) {
+    throw new Error(
+      'Identity-server Prisma client generation completed without producing both generated clients.',
+    );
+  }
+}
+
+function installProjectDependencies() {
+  if (!fs.existsSync(identityServerPackagePath)) {
+    throw new Error(
+      'The apps/identity-server submodule is not initialized. Run "git submodule update --init --recursive" from the repository root and retry.',
+    );
+  }
+
+  console.log('\nInstalling root workspace dependencies...');
+  runNpmInstall(root, 'Root workspace');
+  console.log('\nInstalling identity-server dependencies...');
+  runNpmInstall(identityServerRoot, 'Identity-server');
+  ensureIdentityServerPrismaClients();
 }
 
 function updateJson(filePath, update) {
@@ -138,33 +248,249 @@ function updateJson(filePath, update) {
   fs.writeFileSync(filePath, `${JSON.stringify(document, null, 2)}\n`, 'utf8');
 }
 
+function findSolutionFile() {
+  const solutionFiles = fs
+    .readdirSync(root)
+    .filter((fileName) => fileName.toLowerCase().endsWith('.slnx'));
+  if (solutionFiles.length !== 1) {
+    throw new Error(
+      `Expected exactly one .slnx solution file in the project root, found ${solutionFiles.length}.`,
+    );
+  }
+
+  return path.join(root, solutionFiles[0]);
+}
+
+function findAppHostProjectFile(solutionFilePath) {
+  const projectFiles = fs
+    .readdirSync(appHostRoot)
+    .filter((fileName) => fileName.toLowerCase().endsWith('.apphost.csproj'));
+  if (projectFiles.length !== 1) {
+    throw new Error(
+      `Expected exactly one AppHost .csproj file, found ${projectFiles.length}.`,
+    );
+  }
+
+  const projectFileName = projectFiles[0];
+  const solutionProjectReference = `AppHost/${projectFileName}`;
+  const solutionContents = fs.readFileSync(solutionFilePath, 'utf8');
+  if (!solutionContents.includes(solutionProjectReference)) {
+    throw new Error(
+      `The solution file must reference ${solutionProjectReference}.`,
+    );
+  }
+
+  const aspireConfig = JSON.parse(
+    fs.readFileSync(aspireConfigPath, 'utf8'),
+  );
+  if (aspireConfig.appHost?.path !== projectFileName) {
+    throw new Error(
+      `AppHost/aspire.config.json must reference ${projectFileName}.`,
+    );
+  }
+
+  return {
+    fileName: projectFileName,
+    filePath: path.join(appHostRoot, projectFileName),
+    solutionContents,
+    solutionProjectReference,
+  };
+}
+
+function renameSolutionFile(solutionFilePath, slug) {
+  const newSolutionPath = path.join(root, `${slug}.slnx`);
+  if (solutionFilePath !== newSolutionPath) {
+    fs.renameSync(solutionFilePath, newSolutionPath);
+  }
+}
+
+function renameAppHostProjectFile(appHostProject, solutionFilePath, slug) {
+  const newProjectFileName = `${slug}.AppHost.csproj`;
+  if (appHostProject.fileName === newProjectFileName) {
+    return;
+  }
+
+  fs.renameSync(
+    appHostProject.filePath,
+    path.join(appHostRoot, newProjectFileName),
+  );
+  fs.writeFileSync(
+    solutionFilePath,
+    appHostProject.solutionContents.replaceAll(
+      appHostProject.solutionProjectReference,
+      `AppHost/${newProjectFileName}`,
+    ),
+    'utf8',
+  );
+  updateJson(aspireConfigPath, (config) => {
+    config.appHost.path = newProjectFileName;
+  });
+}
+
+function renameDependency(dependencies, oldName, newName) {
+  if (
+    !dependencies ||
+    oldName === newName ||
+    !Object.hasOwn(dependencies, oldName)
+  ) {
+    return;
+  }
+
+  dependencies[newName] = dependencies[oldName];
+  delete dependencies[oldName];
+}
+
+function renamePackageReferences(packageInfo, oldName, newName) {
+  if (!packageInfo || typeof packageInfo !== 'object') {
+    return;
+  }
+
+  if (packageInfo.name === oldName) {
+    packageInfo.name = newName;
+  }
+
+  for (const referenceType of [
+    'dependencies',
+    'devDependencies',
+    'optionalDependencies',
+    'peerDependencies',
+    'requires',
+  ]) {
+    const references = packageInfo[referenceType];
+    renameDependency(references, oldName, newName);
+    if (references && typeof references === 'object') {
+      for (const nestedPackageInfo of Object.values(references)) {
+        renamePackageReferences(nestedPackageInfo, oldName, newName);
+      }
+    }
+  }
+}
+
+function getPackageName(filePath, label) {
+  const packageJson = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  if (typeof packageJson.name !== 'string' || !packageJson.name) {
+    throw new Error(
+      `${label} must define a package name before initialization.`,
+    );
+  }
+
+  return packageJson.name;
+}
+
+function renamePackageDependencies(packagePath, packageRenames) {
+  updateJson(packagePath, (packageJson) => {
+    for (const dependencyType of [
+      'dependencies',
+      'devDependencies',
+      'optionalDependencies',
+      'peerDependencies',
+    ]) {
+      for (const { oldName, newName } of packageRenames) {
+        renameDependency(packageJson[dependencyType], oldName, newName);
+      }
+    }
+  });
+}
+
+function renameLockfilePackageEntry(lockfile, oldName, newName) {
+  const oldEntryName = `node_modules/${oldName}`;
+  const newEntryName = `node_modules/${newName}`;
+  const oldEntry = lockfile.packages[oldEntryName];
+  if (oldEntry && oldEntryName !== newEntryName) {
+    delete lockfile.packages[oldEntryName];
+    lockfile.packages[newEntryName] = oldEntry;
+  }
+}
+
+function replacePackageImportReferences(filePath, packageRenames) {
+  const originalContents = fs.readFileSync(filePath, 'utf8');
+  let contents = originalContents;
+  for (const { oldName, newName } of packageRenames) {
+    for (const quote of ["'", '"', '`']) {
+      contents = contents.replaceAll(
+        `${quote}${oldName}${quote}`,
+        `${quote}${newName}${quote}`,
+      );
+    }
+  }
+
+  if (contents !== originalContents) {
+    fs.writeFileSync(filePath, contents, 'utf8');
+  }
+}
+
 function updatePackageNames(packageName, sharedTypesName) {
+  const packageRenames = [
+    {
+      filePath: sharedTypesPackagePath,
+      oldName: getPackageName(
+        sharedTypesPackagePath,
+        'libs/shared-types/package.json',
+      ),
+      newName: sharedTypesName,
+    },
+    {
+      filePath: oauth2PackagePath,
+      oldName: getPackageName(oauth2PackagePath, 'libs/oauth2/package.json'),
+      newName: `@${packageName}/oauth2`,
+    },
+    {
+      filePath: oauth2MobilePackagePath,
+      oldName: getPackageName(
+        oauth2MobilePackagePath,
+        'libs/oauth2-mobile/package.json',
+      ),
+      newName: `@${packageName}/oauth2-mobile`,
+    },
+  ];
+
   updateJson(rootPackagePath, (packageJson) => {
     packageJson.name = packageName;
+    for (const [scriptName, script] of Object.entries(
+      packageJson.scripts ?? {},
+    )) {
+      if (typeof script !== 'string') {
+        continue;
+      }
+
+      packageJson.scripts[scriptName] = packageRenames
+        .slice(1)
+        .reduce(
+          (updatedScript, { oldName, newName }) =>
+            updatedScript.replaceAll(
+              `--workspace=${oldName}`,
+              `--workspace=${newName}`,
+            ),
+          script,
+        );
+    }
   });
 
-  updateJson(sharedTypesPackagePath, (packageJson) => {
-    packageJson.name = sharedTypesName;
-  });
+  renamePackageDependencies(apiPackagePath, packageRenames);
+  renamePackageDependencies(mobilePackagePath, packageRenames);
+  for (const { filePath, newName } of packageRenames) {
+    updateJson(filePath, (packageJson) => {
+      packageJson.name = newName;
+    });
+  }
 
   updateJson(lockfilePath, (lockfile) => {
     lockfile.name = packageName;
     lockfile.packages[''].name = packageName;
 
-    const oldSharedTypesEntry =
-      lockfile.packages['node_modules/@expo-58sdk-template/shared-types'];
-    if (oldSharedTypesEntry) {
-      delete lockfile.packages[
-        'node_modules/@expo-58sdk-template/shared-types'
-      ];
-      lockfile.packages[`node_modules/${sharedTypesName}`] =
-        oldSharedTypesEntry;
+    for (const { oldName, newName } of packageRenames) {
+      renameLockfilePackageEntry(lockfile, oldName, newName);
+      renameDependency(lockfile.dependencies, oldName, newName);
     }
 
-    if (lockfile.dependencies?.['@expo-58sdk-template/shared-types']) {
-      lockfile.dependencies[sharedTypesName] =
-        lockfile.dependencies['@expo-58sdk-template/shared-types'];
-      delete lockfile.dependencies['@expo-58sdk-template/shared-types'];
+    const lockfilePackageInfos = [
+      ...Object.values(lockfile.packages),
+      ...Object.values(lockfile.dependencies ?? {}),
+    ];
+    for (const packageInfo of lockfilePackageInfos) {
+      for (const { oldName, newName } of packageRenames) {
+        renamePackageReferences(packageInfo, oldName, newName);
+      }
     }
   });
 
@@ -172,89 +498,125 @@ function updatePackageNames(packageName, sharedTypesName) {
     const contents = fs.readFileSync(filePath, 'utf8');
     fs.writeFileSync(
       filePath,
-      contents.replaceAll(templateSharedTypesName, sharedTypesName),
+      contents.replaceAll(packageRenames[0].oldName, sharedTypesName),
       'utf8',
     );
   }
+
+  for (const filePath of oauth2ReferenceFiles) {
+    replacePackageImportReferences(filePath, packageRenames.slice(1));
+  }
 }
 
-function updateMongoScripts(containerName, databaseName) {
-  const startMongoScript = fs
-    .readFileSync(startMongoScriptPath, 'utf8')
-    .replace(
-      /const containerName = '[^']+';/,
-      `const containerName = '${containerName}';`,
-    )
-    .replace(
-      /const volumeName = '[^']+';/,
-      `const volumeName = '${containerName}-data';`,
-    )
-    .replace(
-      /MONGO_INITDB_DATABASE=[^']+/,
-      `MONGO_INITDB_DATABASE=${databaseName}`,
-    )
-    .replace(
-      /(MongoDB is ready at mongodb:\/\/127\.0\.0\.1:\$\{hostPort\}\/)[^`]+/,
-      `$1${databaseName}`,
-    );
-  fs.writeFileSync(startMongoScriptPath, startMongoScript, 'utf8');
-
-  const startDevScript = fs
-    .readFileSync(startDevScriptPath, 'utf8')
-    .replace(
-      /(DATABASE_URL: `mongodb:\/\/127\.0\.0\.1:\$\{mongoPort\}\/)[^`]+/,
-      `$1${databaseName}`,
-    );
-  fs.writeFileSync(startDevScriptPath, startDevScript, 'utf8');
-
-  const stopMongoScript = fs
-    .readFileSync(stopMongoScriptPath, 'utf8')
-    .replace(
-      /const containerName = '[^']+';/,
-      `const containerName = '${containerName}';`,
-    );
-  fs.writeFileSync(stopMongoScriptPath, stopMongoScript, 'utf8');
+function createPrompt(rl) {
+  const answers = rl[Symbol.asyncIterator]();
+  return async (label, defaultValue) => {
+    const defaultHint = defaultValue ? ` [${defaultValue}]` : '';
+    output.write(`${label}${defaultHint}: `);
+    const { value, done } = await answers.next();
+    const answer = done ? '' : value.trim();
+    return answer || defaultValue || '';
+  };
 }
 
-async function ask(rl, label, defaultValue) {
-  const answer = (await rl.question(`${label} [${defaultValue}]: `)).trim();
-  return answer || defaultValue;
+async function askRequired(prompt, label, defaultValue) {
+  const answer = await prompt(label, defaultValue);
+  if (!answer) {
+    throw new Error(`${label} is required.`);
+  }
+
+  return answer;
+}
+
+function normalizeServiceUrl(value, label) {
+  const normalizedValue = value.trim();
+  let url;
+  try {
+    url = new URL(normalizedValue);
+  } catch {
+    throw new Error(
+      `${label} must be an absolute HTTP or HTTPS URL without credentials, a query, or a fragment.`,
+    );
+  }
+
+  if (
+    !['http:', 'https:'].includes(url.protocol) ||
+    !url.hostname ||
+    url.username ||
+    url.password ||
+    normalizedValue.includes('?') ||
+    normalizedValue.includes('#')
+  ) {
+    throw new Error(
+      `${label} must be an absolute HTTP or HTTPS URL without credentials, a query, or a fragment.`,
+    );
+  }
+
+  url.pathname = url.pathname.replace(/\/+$/, '') || '/';
+  return url.toString().replace(/\/+$/, '');
+}
+
+function createOAuthAudience(issuerUrl) {
+  const audience = new URL(issuerUrl);
+  const issuerPath = audience.pathname.replace(/\/+$/, '');
+  audience.pathname = `${issuerPath}/resources/api`;
+  return audience.toString().replace(/\/+$/, '');
 }
 
 async function main() {
+  const hasSubmodules = initializeSubmodules();
   const rl = readline.createInterface({ input, output });
   try {
-    const defaultName =
-      path.basename(root) === 'expo-58sdk-template'
-        ? 'My Expo App'
-        : path.basename(root);
-    const displayName = await ask(rl, 'Display name', defaultName);
-    const slug = await ask(rl, 'Expo slug', slugify(displayName));
-    const identifier = compactIdentifier(slug);
-    const mongoName = slugify(slug) || 'app';
-    const sharedTypesName = `@${mongoName}/shared-types`;
-    const databaseName = mongoName.replace(/-/g, '_');
-    const bundleIdentifier = await ask(
-      rl,
+    const prompt = createPrompt(rl);
+    const appConfig = JSON.parse(fs.readFileSync(mobileAppConfigPath, 'utf8'));
+    const defaultName = appConfig.expo.name || 'My Expo App';
+    const displayName = await prompt('Display name', defaultName);
+    const slug = await prompt('Expo slug', slugify(displayName));
+    validateExpoSlug(slug);
+    const compactSlug = compactIdentifier(slug);
+    const identifier = /^[a-z]/.test(compactSlug)
+      ? compactSlug
+      : `app${compactSlug}`;
+    const packageName = slug;
+    const sharedTypesName = `@${packageName}/shared-types`;
+    const bundleIdentifier = await prompt(
       'iOS bundle identifier',
       `com.${identifier}`,
     );
-    const androidPackage = await ask(rl, 'Android package', bundleIdentifier);
-    const scheme = await ask(rl, 'Deep-link scheme', identifier);
-    const apiUrl = await ask(
-      rl,
-      'Deployed API URL',
-      'https://your-production-api.example.com',
-    );
-    const issuerUrlDefault =
-      readEnvValue(apiEnvPath, 'AUTH_ISSUER_BASE_URL') ||
-      readEnvValue(apiEnvExamplePath, 'AUTH_ISSUER_BASE_URL');
-    if (!issuerUrlDefault) {
-      throw new Error('AUTH_ISSUER_BASE_URL must be set in the API env file.');
+    validateIosBundleIdentifier(bundleIdentifier);
+    const androidPackage = await prompt('Android package', bundleIdentifier);
+    validateAndroidPackage(androidPackage);
+    const scheme = await prompt('Deep-link scheme', identifier);
+    validateDeepLinkScheme(scheme);
+    const easConfig = JSON.parse(fs.readFileSync(easConfigPath, 'utf8'));
+    for (const profileName of ['preview', 'production']) {
+      if (!easConfig.build?.[profileName]) {
+        throw new Error(
+          `apps/mobile/eas.json must define a ${profileName} build profile.`,
+        );
+      }
     }
-    const issuerUrl = await ask(rl, 'OAuth/OIDC issuer URL', issuerUrlDefault);
-    const normalizedIssuerUrl = issuerUrl.replace(/\/+$/, '');
-    const audience = `${normalizedIssuerUrl}/resources/api`;
+
+    const productionEnv = easConfig.build.production.env ?? {};
+    const apiUrl = normalizeServiceUrl(
+      await askRequired(
+        prompt,
+        'Deployed API URL',
+        productionEnv.EXPO_PUBLIC_API_URL || process.env.EXPO_PUBLIC_API_URL,
+      ),
+      'Deployed API URL',
+    );
+    const issuerUrl = normalizeServiceUrl(
+      await askRequired(
+        prompt,
+        'OAuth/OIDC issuer URL',
+        productionEnv.EXPO_PUBLIC_IDP_URL || process.env.EXPO_PUBLIC_IDP_URL,
+      ),
+      'OAuth/OIDC issuer URL',
+    );
+    const audience = createOAuthAudience(issuerUrl);
+    const solutionFilePath = findSolutionFile();
+    const appHostProject = findAppHostProjectFile(solutionFilePath);
 
     updateJson(mobileAppConfigPath, (config) => {
       config.expo.name = displayName;
@@ -268,7 +630,7 @@ async function main() {
       }
     });
 
-    updatePackageNames(mongoName, sharedTypesName);
+    updatePackageNames(packageName, sharedTypesName);
 
     updateJson(easConfigPath, (config) => {
       for (const profileName of ['preview', 'production']) {
@@ -276,29 +638,25 @@ async function main() {
           ...config.build[profileName].env,
           EXPO_PUBLIC_ENV: 'production',
           EXPO_PUBLIC_API_URL: apiUrl,
-          EXPO_PUBLIC_IDP_URL: normalizedIssuerUrl,
+          EXPO_PUBLIC_IDP_URL: issuerUrl,
           EXPO_PUBLIC_OAUTH_AUDIENCE: audience,
+          EXPO_PUBLIC_OAUTH_SCHEME: scheme,
         };
       }
     });
 
-    updateMongoScripts(mongoName, databaseName);
-
-    const createdApiEnv = writeIfMissing(
-      apiEnvPath,
-      fs.readFileSync(apiEnvExamplePath, 'utf8'),
-    );
-    setEnvValue(apiEnvPath, 'AUTH_ISSUER_BASE_URL', normalizedIssuerUrl);
-    setEnvValue(apiEnvPath, 'AUTH_AUDIENCE', audience);
-
     rl.close();
     const easProjectId = ensureEasProject();
+    renameAppHostProjectFile(appHostProject, solutionFilePath, slug);
+    renameSolutionFile(solutionFilePath, slug);
+    if (hasSubmodules) {
+      installProjectDependencies();
+    }
 
     console.log('\nInitialized mobile deployment configuration.');
     console.log(`- Expo slug: ${slug}`);
     console.log(`- Bundle/package identity: ${bundleIdentifier}`);
     console.log(`- EAS project: ${easProjectId}`);
-    if (createdApiEnv) console.log('- Created apps/api/.env from its example.');
     console.log(
       'Secrets and production provider credentials still need to be configured.',
     );
