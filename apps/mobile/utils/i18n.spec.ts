@@ -1,4 +1,4 @@
-import { createElement } from 'react';
+import { Component, createElement, type ReactNode } from 'react';
 import { act, create } from 'react-test-renderer';
 import { beforeEach, expect, jest, test } from '@jest/globals';
 import {
@@ -33,6 +33,23 @@ function I18nProbe({
 }) {
   onChange(useI18n());
   return null;
+}
+
+class ErrorBoundary extends Component<
+  { children: ReactNode },
+  { message: string | null }
+> {
+  state = { message: null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { message: error.message };
+  }
+
+  render() {
+    return this.state.message
+      ? createElement('ErrorOutput', null, this.state.message)
+      : this.props.children;
+  }
 }
 
 beforeEach(() => {
@@ -85,7 +102,7 @@ test('restores a saved locale and persists a user selection', async () => {
         }),
       ),
     );
-    unmount = () => tree.unmount();
+    unmount = () => act(() => tree.unmount());
     await Promise.resolve();
   });
 
@@ -118,7 +135,7 @@ test('ignores an invalid saved locale', async () => {
         }),
       ),
     );
-    unmount = () => tree.unmount();
+    unmount = () => act(() => tree.unmount());
     await Promise.resolve();
   });
 
@@ -146,7 +163,7 @@ test('keeps a user selection when a saved locale resolves later', async () => {
         }),
       ),
     );
-    unmount = () => tree.unmount();
+    unmount = () => act(() => tree.unmount());
   });
 
   await act(async () => {
@@ -251,9 +268,20 @@ test('requires the provider when reading the i18n context', () => {
     .spyOn(console, 'error')
     .mockImplementation(() => undefined);
 
-  expect(() =>
-    create(createElement(I18nProbe, { onChange: () => undefined })),
-  ).toThrow('useI18n must be used inside I18nProvider.');
+  let tree: ReturnType<typeof create>;
+  act(() => {
+    tree = create(
+      createElement(
+        ErrorBoundary,
+        null,
+        createElement(I18nProbe, { onChange: () => undefined }),
+      ),
+    );
+  });
 
+  expect(JSON.stringify(tree!.toJSON())).toContain(
+    'useI18n must be used inside I18nProvider.',
+  );
+  act(() => tree!.unmount());
   consoleError.mockRestore();
 });

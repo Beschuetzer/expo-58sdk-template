@@ -48,6 +48,16 @@
         "statements": 90
       }
     },
+    "collectCoverageFrom": [
+      "<rootDir>/app/**/*.{ts,tsx}",
+      "<rootDir>/components/**/*.{ts,tsx}",
+      "<rootDir>/constants/**/*.{ts,tsx}",
+      "<rootDir>/features/**/*.{ts,tsx}",
+      "<rootDir>/utils/**/*.{ts,tsx}",
+      "!<rootDir>/**/*.spec.{ts,tsx}",
+      "!<rootDir>/**/*.test.{ts,tsx}",
+      "!<rootDir>/**/*.d.ts"
+    ],
     "moduleNameMapper": {
       "^@/(.*)$": "<rootDir>/$1",
       "^@expo-58sdk-template/logging$": "<rootDir>/../../libs/logging/src/index.ts",

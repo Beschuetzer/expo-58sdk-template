@@ -44,11 +44,56 @@ test('places Account as the second tab', () => {
     screen = renderer.create(<TabLayout />);
   });
 
+  const tabsHost = screen!.root.find(
+    (instance) => String(instance.type) === 'TabsHost',
+  );
+  expect(tabsHost.props.screenOptions.headerShown).toBe(true);
+
   const tabs = screen!.root.findAll(
     (instance) => String(instance.type) === 'TabsScreenHost',
   );
   expect(tabs.map((tab) => tab.props.name)).toEqual(['index', '(account)']);
   expect(tabs[1].props.options.title).toBe('tabs.account');
+
+  act(() => screen!.unmount());
+});
+
+test('renders icons and the modal header action for both press states', () => {
+  let screen: renderer.ReactTestRenderer;
+  act(() => {
+    screen = renderer.create(<TabLayout />);
+  });
+
+  const tabs = screen!.root.findAll(
+    (instance) => String(instance.type) === 'TabsScreenHost',
+  );
+  const homeOptions = tabs[0].props.options;
+  const accountOptions = tabs[1].props.options;
+
+  const homeIcon = homeOptions.tabBarIcon({ color: 'home-color' });
+  expect(homeIcon.props.name).toEqual({
+    ios: 'house.fill',
+    android: 'home',
+    web: 'home',
+  });
+  expect(homeIcon.props.tintColor).toBe('home-color');
+
+  const accountIcon = accountOptions.tabBarIcon({ color: 'account-color' });
+  expect(accountIcon.props.name).toEqual({
+    ios: 'person.crop.circle.fill',
+    android: 'account_circle',
+    web: 'account_circle',
+  });
+  expect(accountIcon.props.tintColor).toBe('account-color');
+
+  const headerLink = homeOptions.headerRight();
+  expect(headerLink.props.href).toBe('/modal');
+  const renderInfoIcon = headerLink.props.children.props.children;
+  const normalIcon = renderInfoIcon({ pressed: false });
+  const pressedIcon = renderInfoIcon({ pressed: true });
+
+  expect(normalIcon.props.style).toEqual({ opacity: 1 });
+  expect(pressedIcon.props.style).toEqual({ opacity: 0.5 });
 
   act(() => screen!.unmount());
 });
