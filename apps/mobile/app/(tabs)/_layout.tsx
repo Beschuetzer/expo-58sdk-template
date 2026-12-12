@@ -19,7 +19,8 @@ export default function TabLayout() {
         // Disable the static render of the header on web
         // to prevent a hydration error in React Navigation v6.
         headerShown: useClientOnlyValue(false, true),
-      }}>
+      }}
+    >
       <Tabs.Screen
         name="index"
         options={{
@@ -52,15 +53,16 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="two"
+        name="(account)"
         options={{
-          title: t('settings.title'),
+          title: t('tabs.account'),
+          headerShown: false,
           tabBarIcon: ({ color }) => (
             <SymbolView
               name={{
-                ios: 'gearshape.fill',
-                android: 'settings',
-                web: 'settings',
+                ios: 'person.crop.circle.fill',
+                android: 'account_circle',
+                web: 'account_circle',
               }}
               tintColor={color}
               size={28}

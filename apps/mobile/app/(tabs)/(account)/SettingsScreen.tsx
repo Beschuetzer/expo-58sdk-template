@@ -12,19 +12,14 @@ import { useI18n, type Locale } from '@/utils/i18n';
 import { useThemeMode, type ThemeMode } from '@/utils/theme';
 
 const availableThemeModes: ThemeMode[] = ['system', 'light', 'dark'];
-const availableLocales: Locale[] = ['en', 'es', 'de'];
+const availableLocales: readonly Locale[] = ['en', 'es', 'de'];
 const availableScreenBackgrounds: readonly ScreenBackgroundOption[] =
   SCREEN_BACKGROUND_OPTIONS;
 
 export default function SettingsScreen() {
   const { locale, locales, setLocale, t } = useI18n();
-  const {
-    colorScheme,
-    mode,
-    screenBackground,
-    setMode,
-    setScreenBackground,
-  } = useThemeMode();
+  const { colorScheme, mode, screenBackground, setMode, setScreenBackground } =
+    useThemeMode();
   const [preferenceError, setPreferenceError] = useState(false);
   const colors = Colors[colorScheme];
 
@@ -36,9 +31,7 @@ export default function SettingsScreen() {
     setPreferenceError(false);
     setLocale(nextLocale);
   };
-  const selectScreenBackground = (
-    nextBackground: ScreenBackgroundOption,
-  ) => {
+  const selectScreenBackground = (nextBackground: ScreenBackgroundOption) => {
     setPreferenceError(false);
     setScreenBackground(nextBackground);
   };
