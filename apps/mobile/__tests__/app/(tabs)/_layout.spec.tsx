@@ -35,7 +35,13 @@ jest.mock('@/utils/i18n', () => ({
 }));
 
 jest.mock('@/utils/theme', () => ({
-  getNavigationTabBarOptions: () => ({}),
+  getNavigationTabBarOptions: (colorScheme: string, bottomInset: number) => ({
+    tabBarStyle: { colorScheme, bottomInset },
+  }),
+}));
+
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 24, left: 0 }),
 }));
 
 test('places Account as the second tab', () => {
@@ -48,6 +54,10 @@ test('places Account as the second tab', () => {
     (instance) => String(instance.type) === 'TabsHost',
   );
   expect(tabsHost.props.screenOptions.headerShown).toBe(true);
+  expect(tabsHost.props.screenOptions.tabBarStyle).toEqual({
+    colorScheme: 'light',
+    bottomInset: 24,
+  });
 
   const tabs = screen!.root.findAll(
     (instance) => String(instance.type) === 'TabsScreenHost',

@@ -109,15 +109,18 @@ test('resolves system and explicit color schemes', () => {
 });
 
 test('builds theme-aware navigation options for both color schemes', () => {
+  const bottomInset = 24;
   for (const colorScheme of ['light', 'dark'] as const) {
     expect(getNavigationHeaderOptions(colorScheme)).toEqual({
       headerStyle: { backgroundColor: Colors[colorScheme].background },
       headerTintColor: Colors[colorScheme].tint,
     });
-    expect(getNavigationTabBarOptions(colorScheme)).toEqual({
+    expect(getNavigationTabBarOptions(colorScheme, bottomInset)).toEqual({
       tabBarStyle: {
         backgroundColor: Colors[colorScheme].background,
         borderTopColor: Colors[colorScheme].border,
+        height: 56 + bottomInset,
+        paddingBottom: bottomInset,
       },
       tabBarActiveTintColor: Colors[colorScheme].tint,
       tabBarInactiveTintColor: Colors[colorScheme].tabIconDefault,

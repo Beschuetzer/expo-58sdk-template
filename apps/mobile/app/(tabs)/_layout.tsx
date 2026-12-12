@@ -1,6 +1,7 @@
 import { SymbolView } from 'expo-symbols';
 import { Link, Tabs } from 'expo-router';
 import { Platform, Pressable } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
@@ -11,11 +12,14 @@ import { getNavigationTabBarOptions } from '@/utils/theme';
 export default function TabLayout() {
   const colorScheme = useColorScheme();
   const { t } = useI18n();
+  const insets = useSafeAreaInsets();
+  const bottomInset =
+    Platform.OS === 'android' ? Math.max(insets.bottom, 24) : insets.bottom;
 
   return (
     <Tabs
       screenOptions={{
-        ...getNavigationTabBarOptions(colorScheme),
+        ...getNavigationTabBarOptions(colorScheme, bottomInset),
         // Disable the static render of the header on web
         // to prevent a hydration error in React Navigation v6.
         headerShown: useClientOnlyValue(false, true),

@@ -43,11 +43,16 @@ export function getNavigationHeaderOptions(colorScheme: ColorScheme) {
   };
 }
 
-export function getNavigationTabBarOptions(colorScheme: ColorScheme) {
+export function getNavigationTabBarOptions(
+  colorScheme: ColorScheme,
+  bottomInset = 0,
+) {
   return {
     tabBarStyle: {
       backgroundColor: Colors[colorScheme].background,
       borderTopColor: Colors[colorScheme].border,
+      height: 56 + bottomInset,
+      paddingBottom: bottomInset,
     },
     tabBarActiveTintColor: Colors[colorScheme].tint,
     tabBarInactiveTintColor: Colors[colorScheme].tabIconDefault,
