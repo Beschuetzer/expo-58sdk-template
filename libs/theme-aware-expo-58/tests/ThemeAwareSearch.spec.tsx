@@ -10,6 +10,7 @@ import {
   type ThemeAwareSearchSortOrder,
   type ThemeAwareSearchRow,
 } from '../src/ThemeAwareSearch';
+import { ThemeAwareTextColorContext } from '../src/ThemeAwareTextColorContext';
 
 let mockKeyboardDidHide: (() => void) | undefined;
 
@@ -211,11 +212,13 @@ function createSearch(
   compactOnKeyboard = false,
   loadMoreWhileFiltered?: ThemeAwareSearchLoadMoreConfig,
   controlsPresentation: 'collapsible' | 'modal' = 'collapsible',
+  controlIconColor?: string,
 ) {
   return (
     <ThemeAwareSearch<SearchTestItem, SearchTestFilters>
       items={searchTestItems}
       controlsPresentation={controlsPresentation}
+      controlIconColor={controlIconColor}
       initialFilters={initialSearchTestFilters}
       loadMoreWhileFiltered={loadMoreWhileFiltered}
       filterItems={(items, { filters, search }) => {
@@ -422,6 +425,44 @@ describe('ThemeAwareSearch', () => {
   afterEach(() => {
     mockKeyboardDidHide = undefined;
     jest.clearAllMocks();
+  });
+
+  it('uses the inherited surface color for modal control icons', () => {
+    const surfaceTextColor = '#ffffff';
+    let screen: ReactTestRenderer;
+    act(() => {
+      screen = renderer.create(
+        <ThemeAwareTextColorContext.Provider value={surfaceTextColor}>
+          {createSearch(false, undefined, 'modal')}
+        </ThemeAwareTextColorContext.Provider>,
+      );
+    });
+
+    expect(
+      screen!.root
+        .findAll((instance) => String(instance.type) === 'IconHost')
+        .map((icon) => icon.props.color),
+    ).toEqual([surfaceTextColor, surfaceTextColor, surfaceTextColor]);
+
+    act(() => screen!.unmount());
+  });
+
+  it('uses an explicit color for modal control icons', () => {
+    const controlIconColor = '#ffffff';
+    let screen: ReactTestRenderer;
+    act(() => {
+      screen = renderer.create(
+        createSearch(false, undefined, 'modal', controlIconColor),
+      );
+    });
+
+    expect(
+      screen!.root
+        .findAll((instance) => String(instance.type) === 'IconHost')
+        .map((icon) => icon.props.color),
+    ).toEqual([controlIconColor, controlIconColor, controlIconColor]);
+
+    act(() => screen!.unmount());
   });
 
   it('starts with filter and sort options collapsed and toggles them from the header', () => {

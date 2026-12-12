@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { Keyboard, TouchableOpacity } from 'react-native';
 import type { TextInputFocusEvent } from 'react-native';
 
@@ -10,6 +10,7 @@ import type { ThemeAwareDropdownOption } from './ThemeAwareDropdown';
 import { ThemeAwareInput } from './ThemeAwareInput';
 import type { ThemeAwareInputProps } from './ThemeAwareInput';
 import { ThemeAwareText } from './ThemeAwareText';
+import { ThemeAwareTextColorContext } from './ThemeAwareTextColorContext';
 import type { ThemeAwareTimePickerProps } from './ThemeAwareTimePicker';
 import { ThemeAwareTimePicker } from './ThemeAwareTimePicker';
 import { ThemedModal } from './ThemedModal';
@@ -188,6 +189,7 @@ export type ThemeAwareSearchProps<ItemT, FilterValuesT extends object> = {
   clearFilters?: ThemeAwareSearchClearFiltersConfig;
   compactOnKeyboard?: boolean;
   controlsPresentation?: 'collapsible' | 'modal';
+  controlIconColor?: string;
   filterItems: (
     items: readonly ItemT[],
     state: ThemeAwareSearchFilterState<FilterValuesT>,
@@ -427,6 +429,7 @@ export function ThemeAwareSearch<ItemT, FilterValuesT extends object>({
   clearFilters,
   compactOnKeyboard = false,
   controlsPresentation = 'collapsible',
+  controlIconColor,
   filterItems,
   filterRows = [],
   initialFilters,
@@ -452,6 +455,9 @@ export function ThemeAwareSearch<ItemT, FilterValuesT extends object>({
     sort?.order.initialValue ?? 'ascending',
   );
   const { textColor } = useThemeAwareColors();
+  const inheritedTextColor = useContext(ThemeAwareTextColorContext);
+  const searchControlIconColor =
+    controlIconColor ?? inheritedTextColor ?? textColor;
   const { t } = useThemeAwareI18n();
   const filterState = { search: searchValue, filters: filterValues };
   const onFilterStateChangeRef = useRef(onFilterStateChange);
@@ -752,7 +758,7 @@ export function ThemeAwareSearch<ItemT, FilterValuesT extends object>({
         </ThemeAwareText>
         <Icon
           as={isSearchOptionsCollapsed ? ChevronDownIcon : ChevronUpIcon}
-          color={textColor}
+          color={searchControlIconColor}
           size="sm"
         />
       </HStack>
@@ -795,7 +801,7 @@ export function ThemeAwareSearch<ItemT, FilterValuesT extends object>({
         minWidth: 44,
       }}
     >
-      <Icon as={icon} color={textColor} size="md" />
+      <Icon as={icon} color={searchControlIconColor} size="md" />
     </TouchableOpacity>
   );
   const activeSearchModalTitle =
