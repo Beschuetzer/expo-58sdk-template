@@ -79,13 +79,15 @@ including request bodies, tokens, claims, or raw user identifiers.
 For local development, Aspire starts Grafana with the OpenTelemetry LGTM
 backend at `http://localhost:3000` (login: `admin` / `admin`). The API exports
 structured logs over OTLP/HTTP only in development, and exposes an
-authenticated mobile-log endpoint only in that environment. The mobile app
-queues logs in memory and relays batches through it, and the API forwards both
-API and mobile logs to the local OTLP receiver. This keeps the unauthenticated
+authenticated mobile-log endpoint only in that environment. The local
+identity-server exports logs to the configured OTLP endpoint; AppHost sets that
+endpoint only when running the local identity-server. The mobile app queues
+logs in memory and relays batches through the API, which forwards API and
+mobile logs to the local OTLP receiver. This keeps the unauthenticated
 collector bound to the local development environment instead of exposing it to
-the LAN. Configure `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` to override the API's
-development receiver URL. The mobile relay is enabled in development, and
-queued logs are sent after authentication is available.
+the LAN. Configure `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` to override the local
+receiver URL. The mobile relay is enabled in development, and queued logs are
+sent after authentication is available.
 
 ## Mobile Architecture
 

@@ -59,16 +59,16 @@ var oauthScheme = string.IsNullOrWhiteSpace(configuredOAuthScheme)
     : configuredOAuthScheme;
 var apiPortValue = apiPort.ToString();
 var identityServerPortValue = identityServerPort.ToString();
-var configuredApiOtlpLogsEndpoint =
+var configuredOtlpLogsEndpoint =
     builder.Configuration["OTEL_EXPORTER_OTLP_LOGS_ENDPOINT"]?.Trim();
-var configuredApiOtlpEndpoint =
+var configuredOtlpEndpoint =
     builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]?.Trim();
-var apiOtlpEndpoint = string.IsNullOrWhiteSpace(configuredApiOtlpEndpoint)
+var otlpEndpoint = string.IsNullOrWhiteSpace(configuredOtlpEndpoint)
     ? $"http://localhost:{otlpHttpPort}"
-    : configuredApiOtlpEndpoint.TrimEnd('/');
-var apiOtlpLogsEndpoint = string.IsNullOrWhiteSpace(configuredApiOtlpLogsEndpoint)
-    ? $"{apiOtlpEndpoint}/v1/logs"
-    : configuredApiOtlpLogsEndpoint;
+    : configuredOtlpEndpoint.TrimEnd('/');
+var otlpLogsEndpoint = string.IsNullOrWhiteSpace(configuredOtlpLogsEndpoint)
+    ? $"{otlpEndpoint}/v1/logs"
+    : configuredOtlpLogsEndpoint;
 var configuredMobileApiUrl =
     builder.Configuration["EXPO_PUBLIC_API_URL"]?.Trim();
 var mobileApiUrl = string.IsNullOrWhiteSpace(configuredMobileApiUrl)
@@ -133,6 +133,7 @@ var identityServer = identityDatabase is null
         .WithEnvironment("LOG_LEVEL", string.IsNullOrWhiteSpace(configuredIdentityServerLogLevel)
             ? "info"
             : configuredIdentityServerLogLevel)
+        .WithEnvironment("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", otlpLogsEndpoint)
         .WithEnvironment("DATABASE_PROVIDER", "mongodb")
         .WithEnvironment("DATABASE_URL", identityDatabase.Resource.ConnectionStringExpression)
         .WithEnvironment("SUPPORTED_SCOPES", identityServerSupportedScopes)
@@ -157,13 +158,18 @@ var grafana = builder.AddContainer("grafana", "grafana/otel-lgtm", "latest")
         isProxied: false
     );
 
+if (identityServer is not null)
+{
+    identityServer.WaitFor(grafana);
+}
+
 var api = builder.AddExecutable("api", "npm", "../apps/api", "run", "start:dev")
     .WithHttpEndpoint(port: apiPort, targetPort: apiPort, name: "http", isProxied: false)
     .WithEnvironment("NODE_ENV", appEnvironment)
     .WithEnvironment("HOST", "0.0.0.0")
     .WithEnvironment("PORT", apiPortValue)
     .WithEnvironment("LOG_LEVEL", apiLogLevel)
-    .WithEnvironment("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", apiOtlpLogsEndpoint)
+    .WithEnvironment("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", otlpLogsEndpoint)
     .WithEnvironment("CORS_ORIGIN", corsOrigin)
     .WithEnvironment("AUTH_ISSUER_BASE_URL", authIssuerBaseUrl)
     .WithEnvironment("AUTH_AUDIENCE", authAudience)
