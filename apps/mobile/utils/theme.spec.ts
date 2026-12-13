@@ -22,6 +22,24 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 jest.mock('react-native', () => ({
+  AccessibilityInfo: {
+    addEventListener: jest.fn(() => ({ remove: jest.fn() })),
+    isReduceMotionEnabled: jest.fn(() => Promise.resolve(false)),
+  },
+  AppState: {
+    addEventListener: jest.fn(() => ({ remove: jest.fn() })),
+    currentState: 'active',
+  },
+  Appearance: {
+    addChangeListener: jest.fn(() => ({ remove: jest.fn() })),
+    getColorScheme: jest.fn(() => 'dark'),
+    setColorScheme: jest.fn(),
+  },
+  Dimensions: {
+    addEventListener: jest.fn(() => ({ remove: jest.fn() })),
+    get: jest.fn(() => ({ height: 844, width: 390 })),
+  },
+  Platform: { constants: { reactNativeVersion: { minor: 88 } } },
   useColorScheme: jest.fn(() => 'dark'),
 }));
 
@@ -190,7 +208,10 @@ describe('theme', () => {
       return null;
     };
 
-    renderer.create(React.createElement(TestConsumer));
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(React.createElement(TestConsumer));
+    });
 
     expect(current).toEqual({
       colorScheme: 'light',
@@ -198,6 +219,7 @@ describe('theme', () => {
       modes: themeModes,
       setMode: expect.any(Function),
     });
+    act(() => tree.unmount());
   });
 
   it('falls back to light when the system scheme is unavailable', async () => {
@@ -307,7 +329,10 @@ describe('theme', () => {
       return null;
     };
 
-    renderer.create(React.createElement(FallbackConsumer));
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(React.createElement(FallbackConsumer));
+    });
 
     expect(fallback).toEqual({
       colorScheme: 'light',
@@ -316,6 +341,7 @@ describe('theme', () => {
       setMode: expect.any(Function),
     });
     expect(() => fallback?.setMode('dark')).not.toThrow();
+    act(() => tree.unmount());
   });
 
   it('honors a persisted system mode before falling back to the device scheme', async () => {

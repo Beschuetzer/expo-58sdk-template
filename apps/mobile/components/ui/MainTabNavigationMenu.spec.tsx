@@ -15,6 +15,10 @@ jest.mock('expo-router', () => ({
   }),
 }));
 
+jest.mock('react-native', () => ({
+  ScrollView: 'ScrollViewHost',
+}));
+
 jest.mock('@/components/ui/vstack', () => {
   const React = jest.requireActual('react') as typeof import('react');
   return {
@@ -28,42 +32,26 @@ jest.mock('@/components/ui/vstack', () => {
   };
 });
 
-jest.mock('@/components/ui/ThemeAwareButton', () => {
+jest.mock('theme-aware-expo-58', () => {
   const React = jest.requireActual('react') as typeof import('react');
-  return {
-    ThemeAwareButton: ({
+  const createHost =
+    (name: string) =>
+    ({
       children,
       ...props
     }: {
       children?: ReactNode;
       [key: string]: unknown;
-    }) => React.createElement('ThemeAwareButtonHost', props, children),
-  };
-});
+    }) =>
+      React.createElement(name, props, children);
 
-jest.mock('@/components/ui/ThemeAwareMenu', () => {
-  const React = jest.requireActual('react') as typeof import('react');
   return {
-    ThemeAwareMenu: ({
-      children,
-      ...props
-    }: {
-      children?: ReactNode;
-      [key: string]: unknown;
-    }) => React.createElement('ThemeAwareMenuHost', props, children),
-  };
-});
-
-jest.mock('@/components/ui/ThemeAwareText', () => {
-  const React = jest.requireActual('react') as typeof import('react');
-  return {
-    ThemeAwareHeading: ({
-      children,
-      ...props
-    }: {
-      children?: ReactNode;
-      [key: string]: unknown;
-    }) => React.createElement('ThemeAwareHeadingHost', props, children),
+    ThemeAwareButton: createHost('ThemeAwareButtonHost'),
+    ThemeAwareButtonPaletteProvider: createHost(
+      'ThemeAwareButtonPaletteProviderHost',
+    ),
+    ThemeAwareHeading: createHost('ThemeAwareHeadingHost'),
+    ThemeAwareMenu: createHost('ThemeAwareMenuHost'),
   };
 });
 
@@ -77,10 +65,13 @@ describe('MainTabNavigationMenu', () => {
     mockRouterPush.mockClear();
   });
 
-  it('lists additional destinations alphabetically and closes before navigating', () => {
-    const screen = renderer.create(<MainTabNavigationMenu />);
+  it('lists settings and closes the menu before navigating', () => {
+    let screen: renderer.ReactTestRenderer;
+    act(() => {
+      screen = renderer.create(<MainTabNavigationMenu />);
+    });
     const getMenu = () =>
-      screen.root.find(
+      screen!.root.find(
         (instance) => String(instance.type) === 'ThemeAwareMenuHost',
       );
     const menu = getMenu();
@@ -88,66 +79,14 @@ describe('MainTabNavigationMenu', () => {
     expect(menu.props.side).toBe('left');
     expect(menu.props.header.props.children).toBe('menu.navigation');
 
-    const actions = screen.root.findAll(
+    const actions = screen!.root.findAll(
       (instance) => String(instance.type) === 'ThemeAwareButtonHost',
     );
     expect(actions.map((action) => action.props.children)).toEqual([
-      'budgets.create',
-      'jointAccountCharges.create',
-      'paymentRequests.createRelationship',
-      'rules.create',
-      'time.createMeTime',
-      'time.createTask',
-      'paymentRequests.createRequest',
-      'home.findRelationship',
-      'notifications.inbox',
       'tabs.settings',
-      'time.viewAllMeTime',
-      'budgets.viewAll',
-      'paymentRequests.viewAllRequests',
-      'rules.viewAll',
-      'time.viewAllTasks',
-      'time.viewCompletedTasks',
-      'jointAccountCharges.viewAll',
-      'paymentRequests.awaitingDecision',
     ]);
 
-    const destinations = [
-      AppRoutePaths.createBudget,
-      AppRoutePaths.createJointAccountCharge,
-      AppRoutePaths.createRelationship,
-      AppRoutePaths.createRule,
-      AppRoutePaths.createMeTime,
-      AppRoutePaths.createTask,
-      AppRoutePaths.createRequest,
-      AppRoutePaths.searchRelationships,
-      AppRoutePaths.notifications,
-      AppRoutePaths.settings,
-      AppRoutePaths.viewAllMeTime,
-      AppRoutePaths.budgets,
-      AppRoutePaths.viewAllRequests,
-      AppRoutePaths.viewAllRules,
-      AppRoutePaths.viewAllIncompleteTasks,
-      AppRoutePaths.viewAllCompletedTasks,
-      AppRoutePaths.viewJointAccountCharges,
-      AppRoutePaths.awaitingDecision,
-    ];
-    const pushDestinations = new Set<string>([
-      AppRoutePaths.createBudget,
-      AppRoutePaths.createJointAccountCharge,
-      AppRoutePaths.createRelationship,
-      AppRoutePaths.createRequest,
-      AppRoutePaths.createRule,
-      AppRoutePaths.createMeTime,
-      AppRoutePaths.createTask,
-      AppRoutePaths.viewAllMeTime,
-      AppRoutePaths.budgets,
-      AppRoutePaths.viewAllRequests,
-      AppRoutePaths.viewAllRules,
-      AppRoutePaths.viewAllIncompleteTasks,
-      AppRoutePaths.viewAllCompletedTasks,
-      AppRoutePaths.viewJointAccountCharges,
-    ]);
+    const destinations = [AppRoutePaths.settings];
 
     act(() => {
       getMenu().props.onOpenChange(true);
@@ -159,37 +98,13 @@ describe('MainTabNavigationMenu', () => {
         action.props.onPress();
       });
 
-      if (pushDestinations.has(destinations[index])) {
-        expect(mockRouterPush).toHaveBeenCalledWith(destinations[index]);
-      } else {
-        expect(mockRouterNavigate).toHaveBeenCalledWith(destinations[index]);
-      }
+      expect(mockRouterNavigate).toHaveBeenCalledWith(destinations[index]);
       expect(getMenu().props.open).toBe(false);
     });
 
-    expect(mockRouterPush.mock.calls).toEqual([
-      [AppRoutePaths.createBudget],
-      [AppRoutePaths.createJointAccountCharge],
-      [AppRoutePaths.createRelationship],
-      [AppRoutePaths.createRule],
-      [AppRoutePaths.createMeTime],
-      [AppRoutePaths.createTask],
-      [AppRoutePaths.createRequest],
-      [AppRoutePaths.viewAllMeTime],
-      [AppRoutePaths.budgets],
-      [AppRoutePaths.viewAllRequests],
-      [AppRoutePaths.viewAllRules],
-      [AppRoutePaths.viewAllIncompleteTasks],
-      [AppRoutePaths.viewAllCompletedTasks],
-      [AppRoutePaths.viewJointAccountCharges],
-    ]);
-    expect(mockRouterNavigate.mock.calls).toEqual([
-      [AppRoutePaths.searchRelationships],
-      [AppRoutePaths.notifications],
-      [AppRoutePaths.settings],
-      [AppRoutePaths.awaitingDecision],
-    ]);
+    expect(mockRouterPush).not.toHaveBeenCalled();
+    expect(mockRouterNavigate.mock.calls).toEqual([[AppRoutePaths.settings]]);
 
-    act(() => screen.unmount());
+    act(() => screen!.unmount());
   });
 });

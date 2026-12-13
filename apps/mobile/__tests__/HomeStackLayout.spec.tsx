@@ -32,7 +32,7 @@ jest.mock('@/utils/i18n', () => ({
 }));
 
 describe('HomeStackLayout', () => {
-  it('provides a back-button fallback for relationship creation', () => {
+  it('registers only the home screen in the home stack', () => {
     expect(unstable_settings.anchor).toBe('index');
 
     let screen: renderer.ReactTestRenderer;
@@ -40,34 +40,13 @@ describe('HomeStackLayout', () => {
       screen = renderer.create(<HomeStackLayout />);
     });
 
-    const createScreen = screen!.root.find(
-      (instance) =>
-        String(instance.type) === 'StackScreenHost' &&
-        instance.props.name === 'CreateRelationshipScreen',
-    );
-
-    expect(createScreen.props.options.headerShown).toBe(true);
-    expect(typeof createScreen.props.options.headerLeft).toBe('function');
-
-    const detailScreens = screen!.root.findAll(
+    const stackScreens = screen!.root.findAll(
       (instance) => String(instance.type) === 'StackScreenHost',
     );
-    const screenOptions = Object.fromEntries(
-      detailScreens.map((detailScreen) => [
-        detailScreen.props.name,
-        detailScreen.props.options,
-      ]),
-    );
-
-    expect(typeof screenOptions['relationship/[id]'].headerLeft).toBe(
-      'function',
-    );
-    expect(screenOptions['relationship-join-request/[id]'].headerShown).toBe(
-      true,
-    );
-    expect(
-      typeof screenOptions['relationship-join-request/[id]'].headerLeft,
-    ).toBe('function');
+    expect(stackScreens).toHaveLength(1);
+    expect(stackScreens[0].props.name).toBe('index');
+    expect(stackScreens[0].props.options.headerShown).toBe(true);
+    expect(stackScreens[0].props.options.title).toBe('tabs.home');
 
     act(() => screen!.unmount());
   });

@@ -12,7 +12,7 @@ import {
 } from './tileGradient';
 import type { ThemeAwareTranslate } from './translations';
 
-export type RelationshipAppUISettings = {
+export type ThemeAwareAppUISettings = {
   colorScheme?: ColorScheme;
   fontFamily?: string;
   locale: string;
@@ -39,7 +39,7 @@ export type ThemeAwareAppUiProviderProps = {
   translate?: ThemeAwareTranslate;
 };
 
-const DEFAULT_SETTINGS: RelationshipAppUISettings = {
+const DEFAULT_SETTINGS: ThemeAwareAppUISettings = {
   locale: 'en',
   screenBackground: 'none',
   screenBackgroundColor: 'cream',
@@ -49,8 +49,8 @@ const DEFAULT_SETTINGS: RelationshipAppUISettings = {
   tileGradientSettings: DEFAULT_TILE_GRADIENT_SETTINGS,
 };
 
-const RelationshipAppUISettingsContext =
-  createContext<RelationshipAppUISettings>(DEFAULT_SETTINGS);
+const ThemeAwareAppUISettingsContext =
+  createContext<ThemeAwareAppUISettings>(DEFAULT_SETTINGS);
 
 export function ThemeAwareAppUiProvider({
   children,
@@ -65,7 +65,7 @@ export function ThemeAwareAppUiProvider({
   tileGradientSettings,
   translate,
 }: ThemeAwareAppUiProviderProps) {
-  const parentSettings = useContext(RelationshipAppUISettingsContext);
+  const parentSettings = useContext(ThemeAwareAppUISettingsContext);
   const settings = useMemo(
     () => ({
       ...parentSettings,
@@ -98,12 +98,12 @@ export function ThemeAwareAppUiProvider({
   );
 
   return (
-    <RelationshipAppUISettingsContext.Provider value={settings}>
+    <ThemeAwareAppUISettingsContext.Provider value={settings}>
       {children}
-    </RelationshipAppUISettingsContext.Provider>
+    </ThemeAwareAppUISettingsContext.Provider>
   );
 }
 
-export function useRelationshipAppUISettings() {
-  return useContext(RelationshipAppUISettingsContext);
+export function useThemeAwareAppUISettings() {
+  return useContext(ThemeAwareAppUISettingsContext);
 }

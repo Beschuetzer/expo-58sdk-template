@@ -3,29 +3,23 @@ import renderer, { act } from 'react-test-renderer';
 
 import { ScreenBackgroundColorPickerModal } from './ScreenBackgroundColorPickerModal';
 
-jest.mock('@/components/ui/ThemeAwareColorPicker', () => ({
-  ThemeAwareColorPicker: 'ColorPickerHost',
-}));
-jest.mock('@/components/ui/ThemeAwareText', () => ({
-  ThemeAwareText: 'TextHost',
-}));
-jest.mock('@/components/ui/ThemedModal', () => {
+jest.mock('theme-aware-expo-58', () => {
   const React = jest.requireActual('react') as typeof import('react');
-  return {
-    ThemedModal: ({
+  const createHost =
+    (name: string) =>
+    ({
       children,
       ...props
     }: Record<string, unknown> & { children?: React.ReactNode }) =>
-      React.createElement(
-        'ThemedModalHost',
-        props,
-        children as React.ReactNode,
-      ),
+      React.createElement(name, props, children);
+
+  return {
+    ThemeAwareColorPicker: 'ColorPickerHost',
+    ThemeAwareText: 'TextHost',
+    ThemedModal: createHost('ThemedModalHost'),
+    useThemeAwareColors: () => ({ colorScheme: 'light' }),
   };
 });
-jest.mock('@/components/ui/useThemeAwareColors', () => ({
-  useThemeAwareColors: () => ({ colorScheme: 'light' }),
-}));
 jest.mock('@/components/ui/vstack', () => ({ VStack: 'VStackHost' }));
 jest.mock('@/utils/i18n', () => ({
   useI18n: () => ({ t: (key: string) => key }),

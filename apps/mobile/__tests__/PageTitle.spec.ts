@@ -51,31 +51,38 @@ describe('truncatePageTitle', () => {
       throw new Error('Expected a back button when the stack can go back');
     }
 
-    const screen = renderer.create(backButton);
-    const button = screen.root.findByType(HeaderBackButton);
+    let screen: renderer.ReactTestRenderer;
+    act(() => {
+      screen = renderer.create(backButton);
+    });
+    const button = screen!.root.findByType(HeaderBackButton);
 
     act(() => button.props.onPress());
 
     expect(routerBack).toHaveBeenCalledTimes(1);
+    act(() => screen!.unmount());
   });
 
   it('truncates long back labels and forwards string tint colors', () => {
     const title = 'a'.repeat(MAX_PAGE_TITLE_LENGTH + 1);
-    const renderBackButton = createNavigationBackButton(AppRoutePaths.money);
+    const renderBackButton = createNavigationBackButton(AppRoutePaths.home);
     const backButton = renderBackButton({
       canGoBack: true,
       label: title,
       tintColor: '#123456',
     });
 
-    const screen = renderer.create(backButton);
-    const button = screen.root.findByType(HeaderBackButton);
+    let screen: renderer.ReactTestRenderer;
+    act(() => {
+      screen = renderer.create(backButton);
+    });
+    const button = screen!.root.findByType(HeaderBackButton);
 
     expect(button.props.label).toBe(
       `${'a'.repeat(MAX_PAGE_TITLE_LENGTH - 3)}...`,
     );
     expect(button.props.tintColor).toBe('#123456');
-    act(() => screen.unmount());
+    act(() => screen!.unmount());
   });
 
   it('returns to a fallback route when a creation screen has no stack history', () => {
@@ -85,21 +92,24 @@ describe('truncatePageTitle', () => {
     const routerDismissTo = jest
       .spyOn(router, 'dismissTo')
       .mockImplementation(() => {});
-    const renderBackButton = createNavigationBackButton(AppRoutePaths.money);
+    const renderBackButton = createNavigationBackButton(AppRoutePaths.home);
     const backButton = renderBackButton({ canGoBack: false });
 
     expect(backButton).not.toBeNull();
 
-    const screen = renderer.create(backButton);
-    const button = screen.root.findByType(HeaderBackButton);
+    let screen: renderer.ReactTestRenderer;
+    act(() => {
+      screen = renderer.create(backButton);
+    });
+    const button = screen!.root.findByType(HeaderBackButton);
 
     act(() => button.props.onPress());
 
-    expect(routerDismissTo).toHaveBeenCalledWith(AppRoutePaths.money);
+    expect(routerDismissTo).toHaveBeenCalledWith(AppRoutePaths.home);
     if (Platform.OS !== 'web') {
       expect(routerCanGoBack).toHaveBeenCalledTimes(1);
     }
-    act(() => screen.unmount());
+    act(() => screen!.unmount());
   });
 
   it('uses app navigation history when a creation stack has no previous route', () => {
@@ -110,24 +120,27 @@ describe('truncatePageTitle', () => {
     const routerDismissTo = jest
       .spyOn(router, 'dismissTo')
       .mockImplementation(() => {});
-    const renderBackButton = createNavigationBackButton(AppRoutePaths.time);
+    const renderBackButton = createNavigationBackButton(AppRoutePaths.home);
     const backButton = renderBackButton({ canGoBack: false });
 
-    const screen = renderer.create(backButton);
-    const button = screen.root.findByType(HeaderBackButton);
+    let screen: renderer.ReactTestRenderer;
+    act(() => {
+      screen = renderer.create(backButton);
+    });
+    const button = screen!.root.findByType(HeaderBackButton);
 
     act(() => button.props.onPress());
 
     if (Platform.OS === 'web') {
       expect(routerCanGoBack).not.toHaveBeenCalled();
       expect(routerBack).not.toHaveBeenCalled();
-      expect(routerDismissTo).toHaveBeenCalledWith(AppRoutePaths.time);
+      expect(routerDismissTo).toHaveBeenCalledWith(AppRoutePaths.home);
     } else {
       expect(routerCanGoBack).toHaveBeenCalledTimes(1);
       expect(routerBack).toHaveBeenCalledTimes(1);
       expect(routerDismissTo).not.toHaveBeenCalled();
     }
-    act(() => screen.unmount());
+    act(() => screen!.unmount());
   });
 
   it('uses normal stack history when a creation screen has a previous route', () => {
@@ -135,17 +148,20 @@ describe('truncatePageTitle', () => {
     const routerDismissTo = jest
       .spyOn(router, 'dismissTo')
       .mockImplementation(() => {});
-    const renderBackButton = createNavigationBackButton(AppRoutePaths.money);
+    const renderBackButton = createNavigationBackButton(AppRoutePaths.home);
     const backButton = renderBackButton({ canGoBack: true });
 
-    const screen = renderer.create(backButton);
-    const button = screen.root.findByType(HeaderBackButton);
+    let screen: renderer.ReactTestRenderer;
+    act(() => {
+      screen = renderer.create(backButton);
+    });
+    const button = screen!.root.findByType(HeaderBackButton);
 
     act(() => button.props.onPress());
 
     expect(routerBack).toHaveBeenCalledTimes(1);
     expect(routerDismissTo).not.toHaveBeenCalled();
-    act(() => screen.unmount());
+    act(() => screen!.unmount());
   });
 
   it('preserves titles at the character limit', () => {

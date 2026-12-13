@@ -23,7 +23,7 @@ import type {
   ScrollViewInstance,
 } from 'react-native';
 
-import { useRelationshipAppUISettings } from './ThemeAwareAppUiProvider';
+import { useThemeAwareAppUISettings } from './ThemeAwareAppUiProvider';
 import { ThemeAwareButton } from './ThemeAwareButton';
 import { ThemeAwareButtonPaletteProvider } from './ThemeAwareButtonPalette';
 import { ThemeAwareSurface } from './ThemeAwareSurface';
@@ -102,7 +102,7 @@ export function ThemeAwareScreen<ItemT = unknown>(
     screenBackground,
     screenBackgroundColor,
     customScreenBackgroundColor,
-  } = useRelationshipAppUISettings();
+  } = useThemeAwareAppUISettings();
   const screenBackgroundSource =
     screenBackground === 'none' || screenBackground === 'color'
       ? undefined

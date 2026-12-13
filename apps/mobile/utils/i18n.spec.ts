@@ -295,14 +295,42 @@ describe('i18n', () => {
       useI18n();
       return null;
     };
+    let caughtError: Error | undefined;
+    class ErrorBoundary extends React.Component<
+      { children: React.ReactNode },
+      { hasError: boolean }
+    > {
+      state = { hasError: false };
+
+      static getDerivedStateFromError(error: Error) {
+        caughtError = error;
+        return { hasError: true };
+      }
+
+      render() {
+        return this.state.hasError ? null : this.props.children;
+      }
+    }
+
     const consoleError = jest
       .spyOn(console, 'error')
       .mockImplementation(() => undefined);
+    let tree!: renderer.ReactTestRenderer;
 
     try {
-      expect(() => {
-        renderer.create(React.createElement(TestConsumer));
-      }).toThrow('useI18n must be used within an I18nProvider');
+      act(() => {
+        tree = renderer.create(
+          React.createElement(
+            ErrorBoundary,
+            null,
+            React.createElement(TestConsumer),
+          ),
+        );
+      });
+      expect(caughtError?.message).toContain(
+        'useI18n must be used within an I18nProvider',
+      );
+      act(() => tree.unmount());
     } finally {
       consoleError.mockRestore();
     }

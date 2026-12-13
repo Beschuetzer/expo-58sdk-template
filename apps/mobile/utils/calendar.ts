@@ -1,4 +1,7 @@
-import type { CalendarDateBounds } from '@relationship-app/shared-types';
+export type CalendarDateBounds = {
+  earliestDate: string | null;
+  latestDate: string | null;
+};
 
 export type CalendarMonthData<T> = CalendarDateBounds & {
   entries: T[];

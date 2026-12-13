@@ -64,6 +64,7 @@ describe('AccountLayout', () => {
     expect(accountScreen.props.options.headerLeft().type).toBe(
       'MainTabNavigationMenuHost',
     );
+    expect(typeof accountScreen.props.options.headerRight).toBe('function');
 
     const settingsScreen = screen!.root.find(
       (instance) =>
@@ -72,13 +73,19 @@ describe('AccountLayout', () => {
     );
     expect(settingsScreen.props.options.title).toBe('settings.title');
 
-    const notificationsScreen = screen!.root.find(
-      (instance) =>
-        String(instance.type) === 'StackScreenHost' &&
-        instance.props.name === 'notifications',
-    );
-    expect(notificationsScreen.props.options.title).toBe('notifications.inbox');
+    let headerRight: renderer.ReactTestRenderer;
+    act(() => {
+      headerRight = renderer.create(accountScreen.props.options.headerRight());
+    });
+    expect(
+      headerRight!.root.find(
+        (instance) => String(instance.type) === 'FontAwesomeHost',
+      ).props.name,
+    ).toBe('cog');
 
-    act(() => screen!.unmount());
+    act(() => {
+      headerRight!.unmount();
+      screen!.unmount();
+    });
   });
 });

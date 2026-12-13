@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 import {
@@ -13,7 +12,6 @@ import { TileGradientCustomizerModal } from '@/components/ui/TileGradientCustomi
 import { HStack } from '@/components/ui/hstack';
 import { VStack } from '@/components/ui/vstack';
 import { COLORS } from '@/constants/colors';
-import { AppRoutePaths } from '@/constants/navigation';
 import { useFont, type FontFamily } from '@/utils/font';
 import { useI18n } from '@/utils/i18n';
 import {
@@ -32,7 +30,6 @@ export default function SettingsScreen() {
     isScreenBackgroundColorPickerVisible,
     setIsScreenBackgroundColorPickerVisible,
   ] = useState(false);
-  const router = useRouter();
   const { locale, locales, setLocale, t } = useI18n();
   const { font, fonts, setFont } = useFont();
   const { colorScheme, mode, modes, setMode } = useThemeMode();
@@ -281,16 +278,6 @@ export default function SettingsScreen() {
             })}
           </HStack>
         </VStack>
-        <HStack className="justify-between items-center">
-          <ThemeAwareText>{t('settings.notifications')}</ThemeAwareText>
-          <ThemeAwareButton
-            onPress={() => router.navigate(AppRoutePaths.notifications)}
-            variant="outline"
-            size="sm"
-          >
-            {t('settings.viewInbox')}
-          </ThemeAwareButton>
-        </HStack>
         <HStack className="justify-between items-center">
           <ThemeAwareText>{t('settings.privacy')}</ThemeAwareText>
           <ThemeAwareButton variant="outline" size="sm">

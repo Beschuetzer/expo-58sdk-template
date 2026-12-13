@@ -6,6 +6,13 @@ import {
   queryPersistOptions,
 } from './queryClient';
 
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  clear: jest.fn(() => Promise.resolve()),
+  getItem: jest.fn(() => Promise.resolve(null)),
+  removeItem: jest.fn(() => Promise.resolve()),
+  setItem: jest.fn(() => Promise.resolve()),
+}));
+
 type TestPersister = {
   persistClient: (client: unknown) => Promise<void>;
   removeClient: () => Promise<void>;

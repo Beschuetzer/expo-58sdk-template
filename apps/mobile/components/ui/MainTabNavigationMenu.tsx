@@ -16,110 +16,8 @@ import { useI18n } from '@/utils/i18n';
  * Main navigation menu items.  Do NOT include the root tabs themselves.  Keep this list focused on additional navigation options within the app.  Alphabetize them too.
  */
 const NAVIGATION_ITEMS = [
-  {
-    id: 'create-budget',
-    label: 'budgets.create',
-    route: AppRoutePaths.createBudget,
-  },
-  {
-    id: 'create-joint-account-charge',
-    label: 'jointAccountCharges.create',
-    route: AppRoutePaths.createJointAccountCharge,
-  },
-  {
-    id: 'create-relationship',
-    label: 'paymentRequests.createRelationship',
-    route: AppRoutePaths.createRelationship,
-  },
-  {
-    id: 'create-rule',
-    label: 'rules.create',
-    route: AppRoutePaths.createRule,
-  },
-  {
-    id: 'create-me-time',
-    label: 'time.createMeTime',
-    route: AppRoutePaths.createMeTime,
-  },
-  {
-    id: 'create-task',
-    label: 'time.createTask',
-    route: AppRoutePaths.createTask,
-  },
-  {
-    id: 'create-request',
-    label: 'paymentRequests.createRequest',
-    route: AppRoutePaths.createRequest,
-  },
-  {
-    id: 'search-relationships',
-    label: 'home.findRelationship',
-    route: AppRoutePaths.searchRelationships,
-  },
-  {
-    id: 'notifications-inbox',
-    label: 'notifications.inbox',
-    route: AppRoutePaths.notifications,
-  },
   { id: 'settings', label: 'tabs.settings', route: AppRoutePaths.settings },
-  {
-    id: 'view-all-me-time',
-    label: 'time.viewAllMeTime',
-    route: AppRoutePaths.viewAllMeTime,
-  },
-  {
-    id: 'view-budgets',
-    label: 'budgets.viewAll',
-    route: AppRoutePaths.budgets,
-  },
-  {
-    id: 'view-all-requests',
-    label: 'paymentRequests.viewAllRequests',
-    route: AppRoutePaths.viewAllRequests,
-  },
-  {
-    id: 'view-all-rules',
-    label: 'rules.viewAll',
-    route: AppRoutePaths.viewAllRules,
-  },
-  {
-    id: 'view-all-tasks',
-    label: 'time.viewAllTasks',
-    route: AppRoutePaths.viewAllIncompleteTasks,
-  },
-  {
-    id: 'view-completed-tasks',
-    label: 'time.viewCompletedTasks',
-    route: AppRoutePaths.viewAllCompletedTasks,
-  },
-  {
-    id: 'view-joint-account-charges',
-    label: 'jointAccountCharges.viewAll',
-    route: AppRoutePaths.viewJointAccountCharges,
-  },
-  {
-    id: 'awaiting-decision',
-    label: 'paymentRequests.awaitingDecision',
-    route: AppRoutePaths.awaitingDecision,
-  },
 ] as const;
-
-const PUSH_NAVIGATION_ROUTES = new Set<string>([
-  AppRoutePaths.createBudget,
-  AppRoutePaths.createJointAccountCharge,
-  AppRoutePaths.createRelationship,
-  AppRoutePaths.createRule,
-  AppRoutePaths.createMeTime,
-  AppRoutePaths.createTask,
-  AppRoutePaths.createRequest,
-  AppRoutePaths.viewAllMeTime,
-  AppRoutePaths.budgets,
-  AppRoutePaths.viewAllRequests,
-  AppRoutePaths.viewAllRules,
-  AppRoutePaths.viewAllIncompleteTasks,
-  AppRoutePaths.viewAllCompletedTasks,
-  AppRoutePaths.viewJointAccountCharges,
-]);
 
 export function MainTabNavigationMenu() {
   const { t } = useI18n();
@@ -141,10 +39,6 @@ export function MainTabNavigationMenu() {
                 key={item.id}
                 onPress={() => {
                   setIsOpen(false);
-                  if (PUSH_NAVIGATION_ROUTES.has(item.route)) {
-                    router.push(item.route);
-                    return;
-                  }
                   router.navigate(item.route);
                 }}
                 variant="outline"

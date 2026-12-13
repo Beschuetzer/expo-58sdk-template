@@ -23,7 +23,7 @@ function TabBarIcon(props: {
   color: ColorValue | null;
 }) {
   const color =
-    typeof props.color === 'number' ? undefined : (props.color ?? undefined);
+    typeof props.color === 'number' ? undefined : props.color ?? undefined;
 
   return (
     <FontAwesome
@@ -69,46 +69,6 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => <TabBarIcon name="home" color={color} />,
         }}
         listeners={navigateTabToRootOnPress(AppRoutePaths.home)}
-      />
-      <Tabs.Screen
-        name="(requests)"
-        options={{
-          title: t('tabs.money'),
-          headerShown: false,
-          tabBarIcon: ({ color }) => <TabBarIcon name="money" color={color} />,
-        }}
-        listeners={navigateTabToRootOnPress(AppRoutePaths.money)}
-      />
-      <Tabs.Screen
-        name="(rules)"
-        options={{
-          title: t('tabs.rules'),
-          headerShown: false,
-          headerTitleAlign: 'center',
-          tabBarIcon: ({ color }) => <TabBarIcon name="book" color={color} />,
-        }}
-        listeners={navigateTabToRootOnPress(AppRoutePaths.rules)}
-      />
-      <Tabs.Screen
-        name="(time)"
-        options={{
-          title: t('tabs.time'),
-          headerShown: false,
-          headerTitleAlign: 'center',
-          tabBarIcon: ({ color }) => (
-            <TabBarIcon name="clock-o" color={color} />
-          ),
-        }}
-        listeners={navigateTabToRootOnPress(AppRoutePaths.time)}
-      />
-      <Tabs.Screen
-        name="(sex)"
-        options={{
-          title: t('tabs.sex'),
-          headerShown: false,
-          tabBarIcon: ({ color }) => <TabBarIcon name="heart" color={color} />,
-        }}
-        listeners={navigateTabToRootOnPress(AppRoutePaths.sex)}
       />
       <Tabs.Screen
         name={Routes.AccountTab}

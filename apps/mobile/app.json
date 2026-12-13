@@ -1,28 +1,26 @@
 {
   "expo": {
-    "name": "relationship-app",
-    "slug": "relationship-app",
+    "name": "Expo SDK 58 Template",
+    "slug": "expo-sdk-58-template",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "relationshipapp",
+    "scheme": "exposdk58template",
     "userInterfaceStyle": "automatic",
     "assetBundlePatterns": ["**/*"],
     "ios": {
-      "googleServicesFile": "./GoogleService-Info.plist",
       "supportsTablet": true,
-      "bundleIdentifier": "com.adammajor.relationshipapp",
+      "bundleIdentifier": "com.exposdk58template",
       "config": {
         "usesNonExemptEncryption": false
       }
     },
     "android": {
-      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "package": "com.adammajor.relationshipapp",
+      "package": "com.exposdk58template",
       "intentFilters": [
         {
           "action": "android.intent.action.SEND",
@@ -103,9 +101,6 @@
     "extra": {
       "router": {
         "origin": false
-      },
-      "eas": {
-        "projectId": "b2232e92-93b5-4811-b52f-40761aaf4b84"
       }
     },
     "owner": "beschuetzer"

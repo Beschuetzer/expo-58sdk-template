@@ -1,4 +1,4 @@
-import type { HealthResponse } from '@relationship-app/shared-types';
+import type { HealthResponse } from '@expo-58sdk-template/shared-types';
 
 import { getBackendUrl, getIdentityProviderUrl } from '@/utils/helpers';
 import { logDebug, logWarn } from '@/utils/logging';

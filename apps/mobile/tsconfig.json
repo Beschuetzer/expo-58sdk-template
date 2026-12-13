@@ -16,7 +16,7 @@
       "@gluestack-ui/utils/*": [
         "../../node_modules/@gluestack-ui/utils/*"
       ],
-      "@relationship-app/shared-types": [
+      "@expo-58sdk-template/shared-types": [
         "../../libs/shared-types/src/index.ts"
       ],
       "oauth2-mobile": [

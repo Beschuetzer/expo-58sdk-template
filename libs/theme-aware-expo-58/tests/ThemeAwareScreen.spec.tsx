@@ -26,7 +26,7 @@ let mockScreenBackground: {
 };
 
 jest.mock('@/components/ui/ThemeAwareAppUiProvider', () => ({
-  useRelationshipAppUISettings: () => mockScreenBackground,
+  useThemeAwareAppUISettings: () => mockScreenBackground,
 }));
 
 jest.mock('expo-router/react-navigation', () => {

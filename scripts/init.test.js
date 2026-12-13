@@ -21,8 +21,10 @@ const referenceFiles = [
   'apps/api/src/routes/mobileLogs.spec.ts',
   'apps/api/tsconfig.build.json',
   'apps/api/tsconfig.json',
+  'apps/mobile/tsconfig.json',
   'README.md',
 ];
+const mobileTypeReferenceFile = 'apps/mobile/features/sample/contract.ts';
 const oauth2ReferenceFiles = [
   'apps/api/src/app.ts',
   'apps/api/src/app.spec.ts',
@@ -38,6 +40,7 @@ const trackedFiles = [
   'apps/mobile/app.json',
   'apps/mobile/eas.json',
   'apps/mobile/package.json',
+  mobileTypeReferenceFile,
   'libs/shared-types/package.json',
   'libs/oauth2/package.json',
   'libs/oauth2-mobile/package.json',
@@ -138,9 +141,15 @@ function createFixture(t) {
   writeJson(root, 'apps/mobile/package.json', {
     name: 'mobile',
     dependencies: {
+      [templateSharedTypesName]: '*',
       [templateOAuth2MobileName]: '*',
     },
   });
+  writeText(
+    root,
+    mobileTypeReferenceFile,
+    `import type { Example } from '${templateSharedTypesName}';\n`,
+  );
   writeJson(root, 'libs/shared-types/package.json', {
     name: templateSharedTypesName,
   });
@@ -167,6 +176,7 @@ function createFixture(t) {
       },
       'apps/mobile': {
         dependencies: {
+          [templateSharedTypesName]: '*',
           [templateOAuth2MobileName]: '*',
         },
       },
@@ -551,6 +561,8 @@ test('reruns update workspace packages and references consistently', (t) => {
   assert.equal(apiPackage.dependencies[templateOAuth2Name], undefined);
   assert.equal(mobilePackage.dependencies[newOAuth2MobileName], '*');
   assert.equal(mobilePackage.dependencies[templateOAuth2MobileName], undefined);
+  assert.equal(mobilePackage.dependencies[newSharedTypesName], '*');
+  assert.equal(mobilePackage.dependencies[templateSharedTypesName], undefined);
   assert.equal(sharedTypesPackage.name, newSharedTypesName);
   assert.equal(oauth2Package.name, newOAuth2Name);
   assert.equal(oauth2MobilePackage.name, newOAuth2MobileName);
@@ -671,6 +683,12 @@ test('reruns update workspace packages and references consistently', (t) => {
     assert.ok(!contents.includes('@first-app/shared-types'), relativePath);
     assert.ok(!contents.includes(templateSharedTypesName), relativePath);
   }
+  const mobileTypeReference = fs.readFileSync(
+    path.join(fixture.root, mobileTypeReferenceFile),
+    'utf8',
+  );
+  assert.ok(mobileTypeReference.includes(newSharedTypesName));
+  assert.ok(!mobileTypeReference.includes(templateSharedTypesName));
 });
 
 test('numeric slugs produce valid default identifiers and schemes', (t) => {

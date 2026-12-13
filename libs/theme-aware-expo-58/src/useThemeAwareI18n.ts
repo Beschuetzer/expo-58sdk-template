@@ -1,11 +1,11 @@
 import { useCallback } from 'react';
 
-import { useRelationshipAppUISettings } from './ThemeAwareAppUiProvider';
+import { useThemeAwareAppUISettings } from './ThemeAwareAppUiProvider';
 import { DEFAULT_THEME_AWARE_TRANSLATIONS } from './translations';
 import type { ThemeAwareTranslationKey } from './translations';
 
 export function useThemeAwareI18n() {
-  const { locale, translate } = useRelationshipAppUISettings();
+  const { locale, translate } = useThemeAwareAppUISettings();
   const t = useCallback(
     (key: ThemeAwareTranslationKey) => {
       const fallback = DEFAULT_THEME_AWARE_TRANSLATIONS[key];

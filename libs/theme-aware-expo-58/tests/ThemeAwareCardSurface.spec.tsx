@@ -58,7 +58,7 @@ jest.mock('@/components/ui/useThemeAwareColors', () => ({
 }));
 
 jest.mock('@/components/ui/ThemeAwareAppUiProvider', () => ({
-  useRelationshipAppUISettings: () => ({
+  useThemeAwareAppUISettings: () => ({
     tileGradientsEnabled: true,
     tileSet: mockTileSet,
     tileGradientSettings: mockTileGradientSettings,

@@ -2,7 +2,7 @@ import type {
   MobileLogBatchRequest,
   MobileLogBatchResponse,
   MobileLogEntry,
-} from '@relationship-app/shared-types';
+} from '@expo-58sdk-template/shared-types';
 import type { LogEntry } from 'logging';
 import { AppState, Platform } from 'react-native';
 

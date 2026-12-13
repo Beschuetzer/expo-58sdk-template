@@ -94,11 +94,11 @@ export type { ThemedModalButton, ThemedModalProps } from './ThemedModal';
 export { ThemeAwareTextColorContext } from './ThemeAwareTextColorContext';
 export {
   ThemeAwareAppUiProvider,
-  useRelationshipAppUISettings,
+  useThemeAwareAppUISettings,
 } from './ThemeAwareAppUiProvider';
 export type {
   ThemeAwareAppUiProviderProps,
-  RelationshipAppUISettings,
+  ThemeAwareAppUISettings,
 } from './ThemeAwareAppUiProvider';
 export { useColorScheme } from './useColorScheme';
 export { useThemeAwareColors } from './useThemeAwareColors';

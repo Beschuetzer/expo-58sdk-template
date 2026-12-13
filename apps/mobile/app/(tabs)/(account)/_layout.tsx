@@ -60,12 +60,6 @@ export default function AccountLayout() {
           title: t('settings.title'),
         }}
       />
-      <Stack.Screen
-        name="notifications"
-        options={{
-          title: t('notifications.inbox'),
-        }}
-      />
     </Stack>
   );
 }

@@ -48,7 +48,19 @@ const sharedTypesReferenceFiles = [
   path.join(root, 'apps', 'api', 'src', 'routes', 'mobileLogs.spec.ts'),
   path.join(root, 'apps', 'api', 'tsconfig.build.json'),
   path.join(root, 'apps', 'api', 'tsconfig.json'),
+  path.join(root, 'apps', 'mobile', 'tsconfig.json'),
   path.join(root, 'README.md'),
+];
+const mobileSourceDirectories = [
+  '__mocks__',
+  '__tests__',
+  'app',
+  'components',
+  'constants',
+  'features',
+  'state',
+  'types',
+  'utils',
 ];
 const oauth2ReferenceFiles = [
   path.join(root, 'apps', 'api', 'src', 'app.ts'),
@@ -419,6 +431,37 @@ function replacePackageImportReferences(filePath, packageRenames) {
   }
 }
 
+function getMobileSourceFiles() {
+  const sourceFiles = [];
+  const visitDirectory = (directoryPath) => {
+    if (!fs.existsSync(directoryPath)) {
+      return;
+    }
+
+    for (const entry of fs.readdirSync(directoryPath, {
+      withFileTypes: true,
+    })) {
+      const entryPath = path.join(directoryPath, entry.name);
+      if (entry.isDirectory()) {
+        visitDirectory(entryPath);
+      } else if (entry.isFile() && /\.tsx?$/.test(entry.name)) {
+        sourceFiles.push(entryPath);
+      }
+    }
+  };
+
+  for (const entry of fs.readdirSync(mobileRoot, { withFileTypes: true })) {
+    if (entry.isFile() && /\.tsx?$/.test(entry.name)) {
+      sourceFiles.push(path.join(mobileRoot, entry.name));
+    }
+  }
+  for (const directory of mobileSourceDirectories) {
+    visitDirectory(path.join(mobileRoot, directory));
+  }
+
+  return sourceFiles;
+}
+
 function updatePackageNames(packageName, sharedTypesName) {
   const packageRenames = [
     {
@@ -494,7 +537,10 @@ function updatePackageNames(packageName, sharedTypesName) {
     }
   });
 
-  for (const filePath of sharedTypesReferenceFiles) {
+  for (const filePath of [
+    ...sharedTypesReferenceFiles,
+    ...getMobileSourceFiles(),
+  ]) {
     const contents = fs.readFileSync(filePath, 'utf8');
     fs.writeFileSync(
       filePath,

@@ -69,7 +69,7 @@ export const messages = {
       providerX: 'X',
       signedInMessage: 'Your account is ready to use.',
       signedInStatus: 'Signed in',
-      signedOutMessage: 'Sign in to access your relationships and requests.',
+      signedOutMessage: 'Sign in to access your account.',
       signedOutStatus: 'Not signed in',
       title: 'Account',
       username: 'Username',
@@ -156,6 +156,7 @@ export const messages = {
       unread: 'Unread',
     },
     home: {
+      startMessage: 'Welcome! Start building your app here.',
       eyebrow: 'A SPACE FOR WHAT YOU SHARE',
       title: 'A little closer, every day.',
       description:
@@ -1019,8 +1020,7 @@ export const messages = {
       providerX: 'X',
       signedInMessage: 'Tu cuenta está lista para usarse.',
       signedInStatus: 'Sesión iniciada',
-      signedOutMessage:
-        'Inicia sesión para acceder a tus relaciones y solicitudes.',
+      signedOutMessage: 'Inicia sesión para acceder a tu cuenta.',
       signedOutStatus: 'Sesión no iniciada',
       title: 'Cuenta',
       username: 'Nombre de usuario',
@@ -1111,6 +1111,8 @@ export const messages = {
       unread: 'Sin leer',
     },
     home: {
+      startMessage:
+        '¡Te damos la bienvenida! Empieza a crear tu aplicación aquí.',
       eyebrow: 'UN ESPACIO PARA LO QUE COMPARTÍS',
       title: 'Un poco más cerca, cada día.',
       description:
@@ -2012,8 +2014,7 @@ export const messages = {
       providerX: 'X',
       signedInMessage: 'Dein Konto ist einsatzbereit.',
       signedInStatus: 'Angemeldet',
-      signedOutMessage:
-        'Melde dich an, um auf deine Beziehungen und Anfragen zuzugreifen.',
+      signedOutMessage: 'Melde dich an, um auf dein Konto zuzugreifen.',
       signedOutStatus: 'Nicht angemeldet',
       title: 'Konto',
       username: 'Benutzername',
@@ -2106,6 +2107,7 @@ export const messages = {
       unread: 'Ungelesen',
     },
     home: {
+      startMessage: 'Willkommen! Beginne hier mit dem Aufbau deiner App.',
       eyebrow: 'EIN RAUM FÜR DAS, WAS EUCH VERBINDET',
       title: 'Jeden Tag ein bisschen näher.',
       description:

@@ -30,7 +30,6 @@ import { useAppState } from '@/components/hooks/tanstack/useAppState';
 import { useOnlineManager } from '@/components/hooks/tanstack/useOnlineManager';
 import { ErrorModal } from '@/components/modals/ErrorModal';
 import { OAuth2AuthProvider } from '@/features/auth/OAuth2AuthProvider';
-import { PushNotificationRegistrar } from '@/features/notifications/PushNotificationRegistrar';
 import { queryClient, queryPersistOptions } from '@/state/queryClient';
 import { persistor, store } from '@/state/store';
 import { FontProvider, useFont } from '@/utils/font';
@@ -158,7 +157,6 @@ function RootLayoutNav() {
                     <TileSetProvider>
                       <TileSetUISettingsBridge>
                         <OAuth2AuthProvider>
-                          <PushNotificationRegistrar />
                           <BottomSheetModalProvider>
                             <DetailNavigationProvider>
                               <Stack

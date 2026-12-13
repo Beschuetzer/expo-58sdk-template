@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { TouchableOpacity } from 'react-native';
 
-import { useRelationshipAppUISettings } from './ThemeAwareAppUiProvider';
+import { useThemeAwareAppUISettings } from './ThemeAwareAppUiProvider';
 import { ThemeAwareCardSurface } from './ThemeAwareCardSurface';
 import { VStack } from './vstack';
 
@@ -26,7 +26,7 @@ export function ThemeAwareActionCard({
   footer,
   onPress,
 }: ThemeAwareActionCardProps) {
-  const { tileGradientsEnabled } = useRelationshipAppUISettings();
+  const { tileGradientsEnabled } = useThemeAwareAppUISettings();
   const touchableOpacityProps = {
     activeOpacity: 0.75,
     accessibilityHint,

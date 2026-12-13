@@ -78,7 +78,7 @@ describe('TabLayout', () => {
     mockProfilePicture = undefined;
   });
 
-  it('uses stable tab history and navigates to each tab root when pressed', () => {
+  it('shows only home and account tabs', () => {
     let screen: renderer.ReactTestRenderer;
     act(() => {
       screen = renderer.create(<TabLayout />);
@@ -92,12 +92,13 @@ describe('TabLayout', () => {
 
     const tabRoutes = [
       ['(home)', AppRoutePaths.home],
-      ['(requests)', AppRoutePaths.money],
-      ['(rules)', AppRoutePaths.rules],
-      ['(time)', AppRoutePaths.time],
-      ['(sex)', AppRoutePaths.sex],
       ['(account)', AppRoutePaths.account],
     ];
+    expect(
+      screen!.root
+        .findAll((instance) => String(instance.type) === 'TabsScreenHost')
+        .map((tab) => tab.props.name),
+    ).toEqual(tabRoutes.map(([name]) => name));
 
     for (const [name, href] of tabRoutes) {
       const tab = screen!.root.find(
@@ -164,38 +165,6 @@ describe('TabLayout', () => {
       expect.objectContaining({ color: 'blue', name: 'home', size: 28 }),
     );
     act(() => homeIcon.unmount());
-
-    const moneyIcon = renderTabIcon('(requests)', 42);
-    expect(
-      moneyIcon.root.find(
-        (instance) => String(instance.type) === 'FontAwesomeHost',
-      ).props,
-    ).toEqual(expect.objectContaining({ color: undefined, name: 'money' }));
-    act(() => moneyIcon.unmount());
-
-    const rulesIcon = renderTabIcon('(rules)', null);
-    expect(
-      rulesIcon.root.find(
-        (instance) => String(instance.type) === 'FontAwesomeHost',
-      ).props,
-    ).toEqual(expect.objectContaining({ color: undefined, name: 'book' }));
-    act(() => rulesIcon.unmount());
-
-    const timeIcon = renderTabIcon('(time)', 'green');
-    expect(
-      timeIcon.root.find(
-        (instance) => String(instance.type) === 'FontAwesomeHost',
-      ).props.name,
-    ).toBe('clock-o');
-    act(() => timeIcon.unmount());
-
-    const sexIcon = renderTabIcon('(sex)', 'pink');
-    expect(
-      sexIcon.root.find(
-        (instance) => String(instance.type) === 'FontAwesomeHost',
-      ).props.name,
-    ).toBe('heart');
-    act(() => sexIcon.unmount());
 
     const accountFallbackIcon = renderTabIcon('(account)', 'purple');
     expect(

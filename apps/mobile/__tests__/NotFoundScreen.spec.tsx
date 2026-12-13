@@ -20,10 +20,8 @@ jest.mock('expo-router', () => ({
   Stack: { Screen: 'StackScreenHost' },
 }));
 
-jest.mock('@/components/ui/ThemeAwareText', () => ({
+jest.mock('theme-aware-expo-58', () => ({
   ThemeAwareText: 'TextHost',
-}));
-jest.mock('@/components/ui/ThemeAwareScreen', () => ({
   ThemeAwareScreen: 'ScreenHost',
 }));
 

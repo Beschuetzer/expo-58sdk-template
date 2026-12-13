@@ -4,7 +4,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { useRelationshipAppUISettings } from './ThemeAwareAppUiProvider';
+import { useThemeAwareAppUISettings } from './ThemeAwareAppUiProvider';
 import { useThemeAwareButtonPaletteIndex } from './ThemeAwareButtonPalette';
 import { ThemeAwareSurface } from './ThemeAwareSurface';
 import { ThemeAwareTextColorContext } from './ThemeAwareTextColorContext';
@@ -52,7 +52,7 @@ export function ThemeAwareCardSurface({
   ...surfaceProps
 }: ThemeAwareCardSurfaceProps) {
   const { colorScheme, getTextColor } = useThemeAwareColors();
-  const { tileGradientSettings, tileSet } = useRelationshipAppUISettings();
+  const { tileGradientSettings, tileSet } = useThemeAwareAppUISettings();
   const useNeutralGradient = !customGradientEnabled && tileSet !== 'none';
   const paletteIndex = useThemeAwareButtonPaletteIndex(paletteKey);
   const [gradientSize, setGradientSize] = useState({ width: 0, height: 0 });

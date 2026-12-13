@@ -107,11 +107,11 @@ test('default configuration omits local development build properties', () => {
   );
 });
 
-test('all checked-in EAS build profiles configure both service URLs', () => {
+test('checked-in EAS profiles leave service URLs for initialization', () => {
   for (const profileName of ['preview', 'production']) {
     const environment = easConfig.build[profileName].env;
 
-    expect(environment.EXPO_PUBLIC_API_URL?.trim()).toBeTruthy();
-    expect(environment.EXPO_PUBLIC_IDP_URL?.trim()).toBeTruthy();
+    expect(environment.EXPO_PUBLIC_API_URL).toBeUndefined();
+    expect(environment.EXPO_PUBLIC_IDP_URL).toBeUndefined();
   }
 });
