@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { ThemeAwareTextColorContext } from './ThemeAwareTextColorContext';
 import { Box } from './box';
@@ -43,7 +44,7 @@ export function ThemeAwareSurface({
       <Box
         {...boxProps}
         className={className}
-        style={[
+        style={StyleSheet.flatten([
           {
             backgroundColor: resolveLegacyColor(
               colorScheme === 'dark' ? darkBackground : lightBackground,
@@ -55,7 +56,7 @@ export function ThemeAwareSurface({
             : { borderColor: defaultBorderColor },
           legacyStyle,
           explicitStyle,
-        ]}
+        ])}
       />
     </ThemeAwareTextColorContext.Provider>
   );

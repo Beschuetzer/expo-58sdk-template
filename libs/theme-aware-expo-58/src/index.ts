@@ -72,6 +72,14 @@ export type {
   ThemeAwareSearchSortValue,
   ThemeAwareSearchTextField,
 } from './ThemeAwareSearch';
+export {
+  ThemeAwareSettingsRow,
+  ThemeAwareSettingsSection,
+} from './ThemeAwareSettingsSection';
+export type {
+  ThemeAwareSettingsRowProps,
+  ThemeAwareSettingsSectionProps,
+} from './ThemeAwareSettingsSection';
 export { ThemeAwareSkeleton } from './ThemeAwareSkeleton';
 export type { ThemeAwareSkeletonShape } from './ThemeAwareSkeleton';
 export { ThemeAwareSurface } from './ThemeAwareSurface';

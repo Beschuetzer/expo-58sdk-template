@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { StyleSheet } from 'react-native';
 import type { GestureResponderEvent, StyleProp, ViewStyle } from 'react-native';
 
 import { useThemeAwareButtonPaletteIndex } from './ThemeAwareButtonPalette';
@@ -42,7 +43,8 @@ type ThemeAwareButtonProps = Omit<
     disabled?: boolean;
     isDisabled?: boolean;
     onPress?:
-      ((event: GestureResponderEvent) => void | Promise<unknown>) | null;
+      | ((event: GestureResponderEvent) => void | Promise<unknown>)
+      | null;
     size?: keyof typeof BUTTON_MIN_HEIGHTS;
     style?: StyleProp<ViewStyle>;
     variant?:
@@ -107,7 +109,7 @@ export function ThemeAwareButton(props: ThemeAwareButtonProps) {
   const resolvedMinHeight =
     minHeight ??
     (resolvedHeight === 'auto'
-      ? (BUTTON_MIN_HEIGHTS[size] ?? BUTTON_MIN_HEIGHTS.md)
+      ? BUTTON_MIN_HEIGHTS[size] ?? BUTTON_MIN_HEIGHTS.md
       : resolvedHeight);
   const actionBackground =
     action === 'positive'
@@ -125,11 +127,11 @@ export function ThemeAwareButton(props: ThemeAwareButtonProps) {
       ? legacyStyle.backgroundColor
       : undefined) ??
     (shouldApplyDefaultBackground
-      ? ((background === undefined
+      ? (background === undefined
           ? undefined
           : resolveLegacyColor(background, colorScheme)) ??
         actionBackground ??
-        paletteBackground)
+        paletteBackground
       : 'transparent');
   const textColor = shouldApplyDefaultBackground
     ? getTextColor(true)
@@ -183,7 +185,7 @@ export function ThemeAwareButton(props: ThemeAwareButtonProps) {
       disabled={isButtonDisabled}
       isDisabled={isButtonDisabled}
       onPress={handlePress}
-      style={[
+      style={StyleSheet.flatten([
         legacyStyle,
         {
           backgroundColor: resolvedBackground,
@@ -195,7 +197,7 @@ export function ThemeAwareButton(props: ThemeAwareButtonProps) {
           paddingVertical: resolveLegacySpacing(py ?? '$2'),
         },
         explicitStyle,
-      ]}
+      ])}
     >
       {isLoading ? <ButtonSpinner /> : buttonChildren}
     </Button>

@@ -1,6 +1,6 @@
 import type { VariantProps } from '@gluestack-ui/utils/nativewind-utils';
 import React from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { vstackStyle } from './styles';
 
@@ -8,7 +8,9 @@ type IVStackProps = React.ComponentProps<typeof View> &
   VariantProps<typeof vstackStyle>;
 
 const VStack = React.forwardRef<React.ComponentRef<typeof View>, IVStackProps>(
-  function VStack({ className, space, reversed, ...props }, ref) {
+  function VStack({ className, space, reversed, style, ...props }, ref) {
+    const flattenedStyle = StyleSheet.flatten(style);
+
     return (
       <View
         className={vstackStyle({
@@ -17,6 +19,7 @@ const VStack = React.forwardRef<React.ComponentRef<typeof View>, IVStackProps>(
           class: className,
         })}
         {...props}
+        style={flattenedStyle}
         ref={ref}
       />
     );

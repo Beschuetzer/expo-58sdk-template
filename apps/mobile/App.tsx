@@ -1,20 +1,30 @@
-import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { ThemeAwareScreen, ThemeAwareText } from 'theme-aware-expo-58';
 
-export default function App() {
+import { useI18n } from './utils/i18n';
+
+export default function HomeScreen() {
+  const { t } = useI18n();
+
   return (
-    <View style={styles.container}>
-      <Text>Open up App.tsx to start working on your app!</Text>
-      <StatusBar style="auto" />
-    </View>
+    <ThemeAwareScreen fillAvailableSpace>
+      <View style={styles.container}>
+        <ThemeAwareText style={styles.message}>
+          {t('home.startMessage')}
+        </ThemeAwareText>
+      </View>
+    </ThemeAwareScreen>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  message: {
+    textAlign: 'center',
   },
 });

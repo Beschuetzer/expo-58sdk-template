@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useThemeAwareColors } from './useThemeAwareColors';
 
@@ -18,8 +18,10 @@ export function ThemeAwareView({
     useThemeAwareColors();
   const backgroundColor =
     colorScheme === 'dark'
-      ? (darkColor ?? defaultBackgroundColor)
-      : (lightColor ?? defaultBackgroundColor);
+      ? darkColor ?? defaultBackgroundColor
+      : lightColor ?? defaultBackgroundColor;
 
-  return <View {...props} style={[{ backgroundColor }, style]} />;
+  return (
+    <View {...props} style={StyleSheet.flatten([{ backgroundColor }, style])} />
+  );
 }

@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 import { useContext } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { ThemeAwareTextColorContext } from './ThemeAwareTextColorContext';
 import {
@@ -33,7 +34,7 @@ export function ThemeAwareHeading(props: ThemeAwareHeadingProps) {
     <Text
       {...textProps}
       className={`text-xl ${className ?? ''}`}
-      style={[
+      style={StyleSheet.flatten([
         {
           color: resolveLegacyColor(color, colorScheme),
           fontFamily,
@@ -41,7 +42,7 @@ export function ThemeAwareHeading(props: ThemeAwareHeadingProps) {
         },
         legacyStyle,
         explicitStyle,
-      ]}
+      ])}
     />
   );
 }

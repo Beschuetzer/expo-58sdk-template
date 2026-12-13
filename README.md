@@ -217,8 +217,12 @@ resource's logs and an interactive terminal for the Expo process. See
 [setup-local-identity.md](setup-local-identity.md) for configuration overrides
 and current submodule limitations.
 
-The AppHost exposes an interactive terminal for Expo, so its QR code and
-keyboard shortcuts (`a`, `w`, `r`, `?`, etc.) remain available.
+The AppHost starts Expo in Expo Go mode and exposes an interactive terminal.
+Scan its QR code from Expo Go while the phone and computer are on the same
+network; keyboard shortcuts (`a`, `w`, `r`, `?`, etc.) remain available. Use
+`npm run web` to open the app in a browser, or
+`npm run start:dev-client --workspace=apps/mobile` for a custom development
+client build.
 
 The mobile app's `Test Backend Connection` button calls the API health endpoint.
 `AppHost/Program.cs` supplies API and OAuth settings to both resources.

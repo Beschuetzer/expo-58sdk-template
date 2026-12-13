@@ -10,7 +10,7 @@ import {
 } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import {
-  ImageBackground,
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -69,9 +69,11 @@ export type ThemeAwareScreenHeaderActions = {
 };
 
 export type ThemeAwareScreenStickyHeader =
-  ReactNode | ((actions: ThemeAwareScreenHeaderActions) => ReactNode);
+  | ReactNode
+  | ((actions: ThemeAwareScreenHeaderActions) => ReactNode);
 export type ThemeAwareScreenBottomContent =
-  ReactNode | ((actions: ThemeAwareScreenHeaderActions) => ReactNode);
+  | ReactNode
+  | ((actions: ThemeAwareScreenHeaderActions) => ReactNode);
 
 export type ThemeAwareScreenProps<ItemT> = Omit<
   ComponentProps<typeof VStack>,
@@ -438,26 +440,30 @@ export function ThemeAwareScreen<ItemT = unknown>(
 
   return (
     <ThemeAwareButtonPaletteProvider>
-      <ImageBackground
-        source={screenBackgroundSource}
-        resizeMode="cover"
-        style={[
-          absolutePositioning,
-          { backgroundColor: screenBackgroundColorValue },
-        ]}
+      <View
+        style={{
+          ...absolutePositioning,
+          backgroundColor: screenBackgroundColorValue,
+        }}
       >
+        {screenBackgroundSource ? (
+          <Image
+            pointerEvents="none"
+            resizeMode="cover"
+            source={screenBackgroundSource}
+            style={absolutePositioning}
+          />
+        ) : null}
         {screenBackgroundSource ? (
           <View
             pointerEvents="none"
-            style={[
-              absolutePositioning,
-              {
-                backgroundColor:
-                  colorScheme === 'dark'
-                    ? 'rgba(0,0,0,0.45)'
-                    : 'rgba(255,255,255,0.45)',
-              },
-            ]}
+            style={{
+              ...absolutePositioning,
+              backgroundColor:
+                colorScheme === 'dark'
+                  ? 'rgba(0,0,0,0.45)'
+                  : 'rgba(255,255,255,0.45)',
+            }}
           />
         ) : null}
         <ThemeAwareSurface
@@ -494,7 +500,7 @@ export function ThemeAwareScreen<ItemT = unknown>(
             </ThemeAwareSurface>
           </KeyboardAvoidingView>
         </ThemeAwareSurface>
-      </ImageBackground>
+      </View>
     </ThemeAwareButtonPaletteProvider>
   );
 }
