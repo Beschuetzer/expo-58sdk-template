@@ -97,10 +97,19 @@ test('an EAS build profile suppresses local development build properties', () =>
   );
 });
 
-test('default configuration omits local development build properties', () => {
+test('default configuration selects CMake for local Windows builds', () => {
   const result = appConfig({ config: {} });
 
-  expect(result.plugins).not.toContainEqual(
-    expect.arrayContaining(['expo-build-properties']),
-  );
+  const cmakePlugin = [
+    'expo-build-properties',
+    { android: { cmakeVersion: '4.1.2' } },
+  ];
+
+  if (process.platform === 'win32') {
+    expect(result.plugins).toContainEqual(cmakePlugin);
+  } else {
+    expect(result.plugins).not.toContainEqual(
+      expect.arrayContaining(['expo-build-properties']),
+    );
+  }
 });

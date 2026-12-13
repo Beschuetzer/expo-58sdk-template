@@ -22,8 +22,9 @@ module.exports = ({ config }) => {
   const environment = process.env;
   validateBuildServiceUrls(environment);
 
-  const isLocalDevelopment =
-    /^(dev|development)$/i.test(environment.EXPO_PUBLIC_ENV?.trim() ?? '') &&
+  const shouldUseLocalCmake =
+    (process.platform === 'win32' ||
+      /^(dev|development)$/i.test(environment.EXPO_PUBLIC_ENV?.trim() ?? '')) &&
     environment.EAS_BUILD !== 'true' &&
     !environment.EAS_BUILD_PROFILE;
 
@@ -32,7 +33,7 @@ module.exports = ({ config }) => {
     plugins: [
       ...(config.plugins ?? []),
       ['expo-notifications', { defaultChannel: 'default' }],
-      ...(isLocalDevelopment
+      ...(shouldUseLocalCmake
         ? [
             [
               'expo-build-properties',
