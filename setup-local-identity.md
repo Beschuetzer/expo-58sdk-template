@@ -112,19 +112,15 @@ issuer. When enabled,
    app-configured scheme, or set `AUTH_CLIENT_ID` to use a different client ID.
 6. When the `seedData` parameter is enabled (the default), runs the identity
    server's development seed after it is ready. It upserts the verified local
-   account `admin@identity-server.test` in MongoDB's `User` collection with
-   display name `admin`; it does not populate `ExternalIdentity`. Set
+   account `admin@gmail.com` in MongoDB's `User` collection with display name
+   `admin`; it does not populate `ExternalIdentity`. A local-development
+   password is supplied by default and can be overridden with
    `SEED_DEVELOPMENT_PASSWORD` in the local AppHost environment or AppHost user
-   secrets; the seed refuses to run without it. For example:
-
-   ```powershell
-   dotnet user-secrets set "SEED_DEVELOPMENT_PASSWORD" "<choose-a-local-password>" --project AppHost
-   ```
+   secrets.
 
    Set `SEED_DEVELOPMENT_USER_ID` to provide a stable ID; otherwise a UUID is
    generated on first insert. Setting `seedData=false` skips both API and
-   identity-server seed jobs. These credentials are for local development only
-   and must not be committed.
+   identity-server seed jobs. These defaults are for local development only.
 
 Run the initializer, which initializes the submodule, installs both the root
 workspace and identity-server dependencies, and ensures the identity server's
