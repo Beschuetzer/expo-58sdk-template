@@ -1,19 +1,74 @@
-import { APP_FONT_NAMES, useAppSettings } from './appSettings';
-import type { AppFontName } from './appSettings';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 
-export const FONT_FAMILIES: Record<AppFontName, string | undefined> = {
-  system: undefined,
-  serif: 'serif',
-  monospace: 'monospace',
+const FONT_STORAGE_KEY = '@mobile/font-family';
+
+export const fontFamilies = {
+  codex: 'Codex',
+  codexItalic: 'CodexItalic',
+  fallingSkySemibold: 'FallingSkySemibold',
+  fallingSkyMediumOblique: 'FallingSkyMediumOblique',
+  fallingSkyLight: 'FallingSkyLight',
+  fallingSkyBlack: 'FallingSkyBlack',
+  fashionvictim: 'Fashionvictim',
+  kindred: 'Kindred',
+  kindredItalic: 'KindredItalic',
+  nesathoberyl: 'Nesathoberyl',
+  timeburnerBold: 'TimeburnerBold',
+  spaceMono: 'SpaceMono',
+  typeLightSans: 'TypeLightSans',
+  zomboid: 'Zomboid',
+} as const;
+
+export type FontFamily = keyof typeof fontFamilies;
+
+type FontContextValue = {
+  font: FontFamily;
+  fonts: typeof fontFamilies;
+  setFont: (font: FontFamily) => void;
 };
 
-export function useFont() {
-  const { fontName, setFontName } = useAppSettings();
+const FontContext = createContext<FontContextValue | undefined>(undefined);
 
-  return {
-    font: fontName,
-    fonts: APP_FONT_NAMES,
-    fontFamily: FONT_FAMILIES[fontName],
-    setFont: setFontName,
-  } as const;
+export function FontProvider({ children }: { children: ReactNode }) {
+  const [font, setFontState] = useState<FontFamily>('spaceMono');
+
+  useEffect(() => {
+    AsyncStorage.getItem(FONT_STORAGE_KEY)
+      .then((storedFont) => {
+        if (storedFont && storedFont in fontFamilies) {
+          setFontState(storedFont as FontFamily);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const setFont = (nextFont: FontFamily) => {
+    setFontState(nextFont);
+    AsyncStorage.setItem(FONT_STORAGE_KEY, nextFont).catch(() => undefined);
+  };
+
+  const value = useMemo(() => ({ font, fonts: fontFamilies, setFont }), [font]);
+
+  return <FontContext.Provider value={value}>{children}</FontContext.Provider>;
+}
+
+export function useFont() {
+  const context = useContext(FontContext);
+  if (!context) {
+    return {
+      font: 'spaceMono' as const,
+      fonts: fontFamilies,
+      setFont: (_font: FontFamily) => undefined,
+    };
+  }
+
+  return context;
 }
