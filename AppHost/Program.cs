@@ -225,6 +225,40 @@ if (await shouldSeedData.Resource.GetValueAsync(CancellationToken.None) == "true
         .WaitFor(database);
 
     api.WaitForCompletion(seed);
+
+    if (identityServer is not null && identityDatabase is not null)
+    {
+        var configuredSeedPassword = builder.Configuration["SEED_DEVELOPMENT_PASSWORD"];
+        var configuredSeedUserId = builder.Configuration["SEED_DEVELOPMENT_USER_ID"];
+        var identitySeed = builder.AddExecutable(
+                "seed-identity-server",
+                "npm",
+                "../apps/identity-server",
+                "run",
+                "seed:dev")
+            .WithEnvironment("NODE_ENV", appEnvironment)
+            .WithEnvironment("SEED_DEVELOPMENT_DATA", "true")
+            .WithEnvironment("DATABASE_PROVIDER", "mongodb")
+            .WithEnvironment("DATABASE_URL", identityDatabase.Resource.ConnectionStringExpression)
+            .WithReference(identityDatabase);
+
+        if (!string.IsNullOrWhiteSpace(configuredSeedPassword))
+        {
+            identitySeed.WithEnvironment("SEED_DEVELOPMENT_PASSWORD", configuredSeedPassword);
+        }
+
+        if (!string.IsNullOrWhiteSpace(configuredSeedUserId))
+        {
+            identitySeed.WithEnvironment("SEED_DEVELOPMENT_USER_ID", configuredSeedUserId);
+        }
+
+        identitySeed
+            .WaitFor(identityDatabase)
+            .WaitFor(identityServer);
+
+        api.WaitForCompletion(identitySeed);
+        mobile.WaitForCompletion(identitySeed);
+    }
 }
 
 builder.Build().Run();

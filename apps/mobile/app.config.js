@@ -1,4 +1,35 @@
+const { withGradleProperties } = require('@expo/config-plugins');
+
 const requiredServiceUrls = ['EXPO_PUBLIC_API_URL', 'EXPO_PUBLIC_IDP_URL'];
+
+function setGradleProperty(properties, key, value) {
+  const property = properties.find(
+    (item) => item.type === 'property' && item.key === key,
+  );
+  if (property) {
+    property.value = value;
+  } else {
+    properties.push({ type: 'property', key, value });
+  }
+}
+
+function withAndroidGradleProperties(config) {
+  return withGradleProperties(config, (config) => {
+    // AGP already selects Kotlin 2.2.10; align the React Native catalog to it.
+    setGradleProperty(config.modResults, 'android.kotlinVersion', '2.2.10');
+
+    if (process.platform === 'win32') {
+      // Keep Windows' CMake default path limit for the bundled Ninja version.
+      setGradleProperty(
+        config.modResults,
+        'expo.android.cmakeObjectPathMax',
+        '0',
+      );
+    }
+
+    return config;
+  });
+}
 
 function validateBuildServiceUrls(environment) {
   const isProductionOrEasBuild =
@@ -18,12 +49,7 @@ module.exports = ({ config }) => {
   const environment = process.env;
   validateBuildServiceUrls(environment);
 
-  const isLocalDevelopment =
-    /^(dev|development)$/i.test(environment.EXPO_PUBLIC_ENV?.trim() ?? '') &&
-    environment.EAS_BUILD !== 'true' &&
-    !environment.EAS_BUILD_PROFILE;
-
-  return {
+  const updatedConfig = {
     ...config,
     plugins: [
       ...(config.plugins ?? []),
@@ -37,18 +63,8 @@ module.exports = ({ config }) => {
               : 'development',
         },
       ],
-      ...(isLocalDevelopment
-        ? [
-            [
-              'expo-build-properties',
-              {
-                android: {
-                  cmakeVersion: '4.1.2',
-                },
-              },
-            ],
-          ]
-        : []),
     ],
   };
+
+  return withAndroidGradleProperties(updatedConfig);
 };

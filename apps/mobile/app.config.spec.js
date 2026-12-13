@@ -59,52 +59,26 @@ test('production builds accept configured service URLs', () => {
   ]);
 });
 
-test('local development adds Android build properties', () => {
+test('local development does not use expo-build-properties', () => {
   process.env.EXPO_PUBLIC_ENV = 'development';
 
-  const result = appConfig({ config: { plugins: [['existing-plugin', {}]] } });
+  const { expo } = require('./app.json');
+  const result = appConfig({
+    config: {
+      ...expo,
+      plugins: [...expo.plugins, ['existing-plugin', {}]],
+    },
+  });
 
   expect(result.plugins).toContainEqual(['existing-plugin', {}]);
-  expect(result.plugins).toContainEqual([
-    'expo-build-properties',
-    { android: { cmakeVersion: '4.1.2' } },
-  ]);
+  expect(result.plugins).not.toContainEqual(
+    expect.arrayContaining(['expo-build-properties']),
+  );
+  expect(result.mods.android.gradleProperties).toBeDefined();
   expect(result.plugins).toContainEqual([
     'expo-notifications',
     { defaultChannel: 'default', mode: 'development' },
   ]);
-});
-
-test('EAS builds do not add local development build properties', () => {
-  process.env.EAS_BUILD = 'true';
-  process.env.EXPO_PUBLIC_ENV = 'development';
-  process.env.EXPO_PUBLIC_API_URL = 'https://api.example.test';
-  process.env.EXPO_PUBLIC_IDP_URL = 'https://identity.example.test';
-
-  const result = appConfig({ config: {} });
-
-  expect(result.plugins).not.toContainEqual(
-    expect.arrayContaining(['expo-build-properties']),
-  );
-});
-
-test('an EAS build profile suppresses local development build properties', () => {
-  process.env.EAS_BUILD_PROFILE = 'preview';
-  process.env.EXPO_PUBLIC_ENV = 'development';
-
-  const result = appConfig({ config: {} });
-
-  expect(result.plugins).not.toContainEqual(
-    expect.arrayContaining(['expo-build-properties']),
-  );
-});
-
-test('default configuration omits local development build properties', () => {
-  const result = appConfig({ config: {} });
-
-  expect(result.plugins).not.toContainEqual(
-    expect.arrayContaining(['expo-build-properties']),
-  );
 });
 
 test('checked-in EAS profiles leave service URLs for initialization', () => {
