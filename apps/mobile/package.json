@@ -11,6 +11,7 @@
     "lint:check": "eslint .",
     "lint": "eslint . --fix",
     "start": "expo start",
+    "start:dev-client": "expo start --dev-client",
     "test:coverage": "jest --config ../../package.json --coverage --runInBand --watchAll=false",
     "test": "jest --config ../../package.json --runInBand --watchAll=false",
     "typecheck": "tsc --noEmit",

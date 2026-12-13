@@ -185,7 +185,13 @@ if (identityServer is not null)
     api.WaitFor(identityServer);
 }
 
-var mobile = builder.AddExecutable("mobile", "npm", "../apps/mobile", "run", "start")
+var mobile = builder.AddExecutable(
+        "mobile",
+        "npm",
+        "../apps/mobile",
+        "run",
+        "apphost:dev"
+    )
     .WithEnvironment("EXPO_PUBLIC_ENV", appEnvironment)
     .WithEnvironment("EXPO_PUBLIC_API_URL", mobileApiUrl)
     .WithEnvironment("EXPO_PUBLIC_LOG_LEVEL", mobileLogLevel)
