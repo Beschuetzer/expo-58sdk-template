@@ -11,15 +11,13 @@ import {
 
 export const ERRORS_INITIAL = (() => [] as Error[])();
 
-export type GeneralState = {
+type GeneralState = {
   errors: Error[];
-  selectedRelationshipId: string | null;
   tileGradientSettings?: TileGradientSettings;
 };
 
 const initialState: GeneralState = {
   errors: ERRORS_INITIAL,
-  selectedRelationshipId: null,
   tileGradientSettings: createDefaultTileGradientSettings(),
 };
 
@@ -75,20 +73,6 @@ export const generalSlice = createSlice({
   name: 'general',
   initialState,
   reducers: {
-    resetErrors: (state: GeneralState) => {
-      state.errors = ERRORS_INITIAL;
-    },
-    setError: (
-      state: GeneralState,
-      action: PayloadAction<GeneralState['errors'][number]>,
-    ) => {
-      const error = normalizeError(action.payload);
-      if (!error || !error.message) {
-        return;
-      }
-      const currentErrors = Array.isArray(state.errors) ? state.errors : [];
-      state.errors = [...currentErrors, error];
-    },
     setErrors: (
       state: GeneralState,
       action: PayloadAction<GeneralState['errors']>,
@@ -102,12 +86,6 @@ export const generalSlice = createSlice({
         return;
       }
       state.errors = [...currentErrors, ...errors];
-    },
-    setSelectedRelationshipId: (
-      state: GeneralState,
-      action: PayloadAction<string | null>,
-    ) => {
-      state.selectedRelationshipId = action.payload;
     },
     setTileGradientsEnabled: (
       state: GeneralState,
@@ -132,10 +110,7 @@ export const generalSlice = createSlice({
 
 // Action creators are generated for each case reducer function
 export const {
-  resetErrors,
-  setError,
   setErrors,
-  setSelectedRelationshipId,
   setTileGradientCustomization,
   setTileGradientsEnabled,
 } = generalSlice.actions;
@@ -144,10 +119,3 @@ export default generalSlice.reducer;
 
 export const errorSelector = (state: RootState) =>
   state[generalSlice.name].errors;
-
-export const selectedRelationshipIdSelector = (state: RootState) =>
-  state[generalSlice.name].selectedRelationshipId;
-
-export const tileGradientSettingsSelector = (state: RootState) =>
-  state[generalSlice.name].tileGradientSettings ??
-  createDefaultTileGradientSettings();

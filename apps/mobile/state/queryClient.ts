@@ -35,7 +35,7 @@ const baseQueryPersister = createAsyncStoragePersister({
   throttleTime: 1000,
 });
 
-export const queryPersister = {
+const queryPersister = {
   ...baseQueryPersister,
   persistClient: async (
     client: Parameters<typeof baseQueryPersister.persistClient>[0],

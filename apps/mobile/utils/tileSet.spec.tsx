@@ -150,7 +150,7 @@ describe('TileSetProvider', () => {
     const legacyStore = configureStore({
       reducer: { general: generalReducer },
       preloadedState: {
-        general: { errors: [], selectedRelationshipId: null },
+        general: { errors: [] },
       },
     });
     jest

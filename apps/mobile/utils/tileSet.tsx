@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
-import { TILE_SETS, type TileSet } from '@/constants/homeTileArtwork';
+import { TILE_SETS, type TileSet } from '@/constants/tileSet';
 import {
   setTileGradientCustomization as setTileGradientCustomizationAction,
   setTileGradientsEnabled as setTileGradientsEnabledAction,
