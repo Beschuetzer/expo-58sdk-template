@@ -23,7 +23,7 @@
     "lint": "eslint . --fix",
     "lint:check": "eslint .",
     "start": "npm run dev",
-    "test:all": "npm run test --workspace=libs/logging && npm run test --workspace=oauth2 && npm run test --workspace=api && npm run test --workspace=apps/mobile && npm run test:init",
+    "test:all": "npm run test --workspace=libs/logging && npm run test --workspace=oauth2 && npm run test --workspace=oauth2-mobile && npm run test --workspace=api && npm run test --workspace=apps/mobile && npm run test:init",
     "test:coverage": "npm run test:coverage --workspace=apps/mobile",
     "test": "npm run test --workspace=apps/mobile",
     "typecheck": "npm run typecheck --workspace=libs/shared-types && npm run typecheck --workspace=libs/logging && npm run typecheck --workspace=oauth2 && npm run typecheck --workspace=oauth2-mobile && npm run typecheck --workspace=apps/mobile && npm run typecheck --workspace=api",
@@ -62,6 +62,7 @@
       "^@/(.*)$": "<rootDir>/$1",
       "^@expo-58sdk-template/logging$": "<rootDir>/../../libs/logging/src/index.ts",
       "^@expo-58sdk-template/shared-types$": "<rootDir>/../../libs/shared-types/src/index.ts",
+      "^oauth2-mobile/(.*)$": "<rootDir>/../../libs/oauth2-mobile/src/$1",
       "^react-native-css-interop/jsx-runtime$": "react/jsx-runtime",
       "^react-native-css-interop/jsx-dev-runtime$": "react/jsx-dev-runtime"
     },

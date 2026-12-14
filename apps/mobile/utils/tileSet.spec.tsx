@@ -11,6 +11,12 @@ import generalReducer, {
   setTileGradientsEnabled as setTileGradientsEnabledAction,
 } from '@/state/slices/generalSlice';
 
+const mockLogError = jest.fn();
+
+jest.mock('@/utils/logging', () => ({
+  logError: (...args: unknown[]) => mockLogError(...args),
+}));
+
 const store = configureStore({
   reducer: { general: generalReducer },
 });
@@ -184,6 +190,93 @@ describe('TileSetProvider', () => {
       'false',
     );
 
+    act(() => screen.unmount());
+  });
+
+  it('keeps a user selection when a saved tile set resolves later', async () => {
+    let resolveSavedTileSet!: (tileSet: string | null) => void;
+    jest.mocked(AsyncStorage.getItem).mockImplementation((key) =>
+      key === '@mobile/tile-set'
+        ? new Promise((resolve) => {
+            resolveSavedTileSet = resolve;
+          })
+        : Promise.resolve(null),
+    );
+
+    let screen!: renderer.ReactTestRenderer;
+    await act(async () => {
+      screen = renderer.create(
+        <Provider store={store}>
+          <TileSetProvider>
+            <TileSetProbe />
+          </TileSetProvider>
+        </Provider>,
+      );
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      screen.root.findByProps({ testID: 'tile-set' }).props.onPress();
+      await Promise.resolve();
+    });
+    resolveSavedTileSet('classic');
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(screen.root.findByProps({ testID: 'tile-set' }).props.children).toBe(
+      'futuristic',
+    );
+    act(() => screen.unmount());
+  });
+
+  it('logs storage load failures and ignores unknown saved tile sets', async () => {
+    jest
+      .mocked(AsyncStorage.getItem)
+      .mockImplementation((key) =>
+        key === '@mobile/tile-set'
+          ? Promise.reject(new Error('tile set read failed'))
+          : Promise.reject(new Error('legacy setting read failed')),
+      );
+
+    let screen!: renderer.ReactTestRenderer;
+    await act(async () => {
+      screen = renderer.create(
+        <Provider store={store}>
+          <TileSetProvider>
+            <TileSetProbe />
+          </TileSetProvider>
+        </Provider>,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(screen.root.findByProps({ testID: 'tile-set' }).props.children).toBe(
+      'default',
+    );
+    expect(mockLogError).toHaveBeenCalledWith(
+      'tile_set_load_failed',
+      expect.objectContaining({ error: expect.any(Error) }),
+    );
+    expect(mockLogError).toHaveBeenCalledWith(
+      'tile_gradients_migration_failed',
+      expect.objectContaining({ error: expect.any(Error) }),
+    );
+    act(() => screen.unmount());
+  });
+
+  it('returns defaults when the tile set hook is used without its provider', () => {
+    let screen!: renderer.ReactTestRenderer;
+    act(() => {
+      screen = renderer.create(<TileSetProbe />);
+    });
+
+    expect(screen.root.findByProps({ testID: 'tile-set' }).props.children).toBe(
+      'default',
+    );
+    expect(
+      screen.root.findByProps({ testID: 'tile-gradients' }).props.children,
+    ).toBe('enabled');
     act(() => screen.unmount());
   });
 });

@@ -1,7 +1,15 @@
 import {
+  formatCalendarDay,
+  formatCalendarMonth,
   getAllCalendarPages,
+  getCalendarDateFromDayId,
   getCalendarFirstDayOfWeek,
+  getCalendarMonthDateRange,
+  getCalendarMonthStartDayId,
   getCalendarMonthFromCompleteList,
+  getCurrentCalendarMonthId,
+  getLocalCalendarDayId,
+  shiftCalendarMonth,
 } from './calendar';
 
 describe('calendar data helpers', () => {
@@ -105,5 +113,33 @@ describe('calendar data helpers', () => {
     await expect(getAllCalendarPages(fetchPage)).rejects.toThrow(
       'Calendar pagination did not advance.',
     );
+  });
+
+  it('formats and shifts local calendar dates without UTC drift', () => {
+    expect(getLocalCalendarDayId(new Date(2026, 9, 15, 23))).toBe('2026-10-15');
+    expect(getLocalCalendarDayId('2026-10-15T12:00:00.000Z')).toBe(
+      '2026-10-15',
+    );
+    expect(getCalendarMonthStartDayId('2026-10-15')).toBe('2026-10-01');
+    expect(getCalendarMonthDateRange('2026-12')).toEqual({
+      start: new Date(2026, 11, 1),
+      nextMonth: new Date(2027, 0, 1),
+    });
+    expect(getCalendarDateFromDayId('2026-10-15').getHours()).toBe(12);
+    expect(shiftCalendarMonth('2026-01', -1)).toBe('2025-12-01');
+    expect(formatCalendarMonth('2026-10', 'en-US')).toBe('October 2026');
+    expect(formatCalendarDay('2026-10-15', 'en-US')).toBe(
+      'Thursday, October 15, 2026',
+    );
+    expect(getCalendarFirstDayOfWeek('fr-FR')).toBe('sunday');
+  });
+
+  it('returns the current local month id', () => {
+    jest.useFakeTimers().setSystemTime(new Date(2026, 9, 15, 23));
+    try {
+      expect(getCurrentCalendarMonthId()).toBe('2026-10-01');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

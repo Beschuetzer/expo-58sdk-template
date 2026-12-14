@@ -186,7 +186,7 @@ describe('auth client', () => {
 
   it('uses the configured app scheme for OAuth and invitation links', () => {
     expect(MOBILE_OAUTH_SCHEME).toBe(
-      process.env.EXPO_PUBLIC_OAUTH_SCHEME?.trim() || 'relationshipapp',
+      process.env.EXPO_PUBLIC_OAUTH_SCHEME?.trim() || 'expo-58sdk-template',
     );
   });
 
