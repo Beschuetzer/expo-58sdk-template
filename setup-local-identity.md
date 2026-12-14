@@ -1,6 +1,6 @@
 # Set up a local identity server
 
-This guide documents the integration of the separately maintained OIDC identity-server repository with this template's local Aspire stack. AppHost starts the local identity server by default when `AUTH_ISSUER_BASE_URL` is unset; `USE_LOCAL_IDENTITY_SERVER` can explicitly select local or hosted behavior. The identity server supports OIDC Authorization Code with S256 PKCE, email/password accounts, and startup-time client registration through `CLIENTS_JSON`. Local email verification remains pending until the corresponding identity-server changes are published and pinned.
+This guide documents the integration of the separately maintained OIDC identity-server repository with this template's local Aspire stack. AppHost exposes the `useLocalIdentityServer` parameter, defaulting to `true`; set it to `false` to use the hosted beta identity provider at `https://identity-beta.adammajor.com`. `USE_LOCAL_IDENTITY_SERVER` explicitly overrides the parameter, while a configured `AUTH_ISSUER_BASE_URL` selects hosted mode when that environment override is unset. The identity server supports OIDC Authorization Code with S256 PKCE, email/password accounts, and startup-time client registration through `CLIENTS_JSON`. Local email verification remains pending until the corresponding identity-server changes are published and pinned.
 
 The chosen integration is a **Git submodule** at `apps\identity-server`. Keep the identity-server's history in its own repository; this template records the exact commit it pins. Do not copy or vendor the identity-server source into this repository. Update the pinned commit deliberately so clones remain reproducible. Update the readme to reflect this and how to manage the submodule.
 
@@ -80,10 +80,12 @@ git submodule status --recursive
 
 ## 5. Add the identity server to the Aspire stack (implemented)
 
-Local identity starts by default when `AUTH_ISSUER_BASE_URL` and
-`USE_LOCAL_IDENTITY_SERVER` are both unset. Setting
-`USE_LOCAL_IDENTITY_SERVER=false` or configuring a hosted issuer selects the
-hosted provider; set the flag to `true` to force local identity with a custom
+The `useLocalIdentityServer` Aspire parameter defaults to `true`. Setting it
+to `false` selects the hosted beta provider, using the issuer, OAuth client,
+scopes, and redirect scheme configured for that provider. An explicit
+`USE_LOCAL_IDENTITY_SERVER` environment setting takes precedence; otherwise, a
+configured `AUTH_ISSUER_BASE_URL` selects hosted mode. Set
+`USE_LOCAL_IDENTITY_SERVER=true` to force local identity when overriding the
 issuer. When enabled,
 [AppHost/Program.cs](./AppHost/Program.cs):
 
@@ -108,8 +110,10 @@ issuer. When enabled,
    defaults to `client_expo_development`; its redirect URI is
    `<app-scheme>://oauth/callback`. The client has
    `authorization_code` and `refresh_token` grants, `response_types: ["code"]`,
-   and no client secret. Set `EXPO_PUBLIC_OAUTH_SCHEME` only to override the
-   app-configured scheme, or set `AUTH_CLIENT_ID` to use a different client ID.
+   and no client secret. For the hosted beta provider, AppHost supplies the
+   configured public client and redirect scheme. An explicit
+   `EXPO_PUBLIC_OAUTH_SCHEME` is applied to Expo's native scheme as well; set
+   `AUTH_CLIENT_ID` to override the client ID.
 6. When the `seedData` parameter is enabled (the default), runs the identity
    server's development seed after it is ready. It upserts the verified local
    account `admin@gmail.com` in MongoDB's `User` collection with display name
@@ -174,11 +178,11 @@ For a private identity-server repo, give that workflow narrowly scoped read acce
 
 ## 7. Verify the local flow
 
-1. With no hosted issuer configured, start the stack from the repository root
-   with `npm run dev` and
-   confirm Aspire reports the identity server ready. If a hosted issuer is
-   configured, set `$env:USE_LOCAL_IDENTITY_SERVER = 'true'` to force local
-   identity.
+1. Start the stack from the repository root with `npm run dev` and confirm
+   Aspire reports the identity server ready. The `useLocalIdentityServer`
+   parameter defaults to local; set it to `false` to use the hosted beta
+   provider. If you have configured a hosted issuer and want to force local
+   identity, set `$env:USE_LOCAL_IDENTITY_SERVER = 'true'`.
 2. From the development computer, request the discovery document and confirm
    its `issuer` equals the issuer supplied to the API and Expo, and that its
    `jwks_uri` is reachable:

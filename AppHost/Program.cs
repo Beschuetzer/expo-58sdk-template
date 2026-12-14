@@ -12,12 +12,19 @@ const int grafanaPort = 3000;
 const int otlpHttpPort = 4318;
 const int identityServerPort = 3100;
 const string appEnvironment = "development";
-const string defaultAuthIssuerBaseUrl = "https://identity-beta.adammajor.com";
-const string defaultAuthClientId = "client_ASCACaC-QT2cM8DmF2IroxFe";
+const string defaultBetaAuthIssuerBaseUrl = "https://identity-beta.adammajor.com";
+const string defaultBetaAuthClientId = "client_ASCACaC-QT2cM8DmF2IroxFe";
 const string defaultLocalAuthClientId = "client_expo_development";
-const string defaultOAuthScopes =
+const string defaultBetaOAuthScheme = "exposdk58template";
+const string defaultLocalOAuthScopes =
     "openid profile email offline_access";
+const string defaultBetaOAuthScopes =
+    "openid profile email offline_access relationships:read relationships:create relationships:invite relationships:accept-invite payment-requests:read payment-requests:write";
 
+var useLocalIdentityServerParameter =
+    builder.AddParameter("useLocalIdentityServer", "true");
+var useLocalIdentityServerParameterValue =
+    await useLocalIdentityServerParameter.Resource.GetValueAsync(CancellationToken.None);
 var localIpv4Address = new Lazy<string>(GetLocalIpv4Address);
 var configuredAuthIssuerBaseUrl =
     builder.Configuration["AUTH_ISSUER_BASE_URL"]?.Trim();
@@ -25,10 +32,15 @@ var configuredLocalIdentityServer =
     builder.Configuration["USE_LOCAL_IDENTITY_SERVER"]?.Trim();
 var useLocalIdentityServer = string.IsNullOrWhiteSpace(configuredLocalIdentityServer)
     ? string.IsNullOrWhiteSpace(configuredAuthIssuerBaseUrl)
+        ? bool.Parse(
+            useLocalIdentityServerParameterValue
+                ?? throw new InvalidOperationException(
+                    "The useLocalIdentityServer parameter must be set to 'true' or 'false'."))
+        : false
     : bool.Parse(configuredLocalIdentityServer);
 var defaultIssuerBaseUrl = useLocalIdentityServer
     ? $"http://{localIpv4Address.Value}:{identityServerPort}"
-    : defaultAuthIssuerBaseUrl;
+    : defaultBetaAuthIssuerBaseUrl;
 var authIssuerBaseUrl = string.IsNullOrWhiteSpace(configuredAuthIssuerBaseUrl)
     ? defaultIssuerBaseUrl
     : configuredAuthIssuerBaseUrl.TrimEnd('/');
@@ -40,7 +52,7 @@ var configuredAuthClientId = builder.Configuration["AUTH_CLIENT_ID"]?.Trim();
 var authClientId = string.IsNullOrWhiteSpace(configuredAuthClientId)
     ? useLocalIdentityServer
         ? defaultLocalAuthClientId
-        : defaultAuthClientId
+        : defaultBetaAuthClientId
     : configuredAuthClientId;
 var authRequiredScopes = builder.Configuration["AUTH_REQUIRED_SCOPES"] ?? "";
 var apiLogLevel = builder.Configuration["LOG_LEVEL"] ?? "debug";
@@ -50,12 +62,16 @@ var corsOrigin =
 var configuredOAuthScopes =
     builder.Configuration["EXPO_PUBLIC_OAUTH_SCOPES"]?.Trim();
 var oauthScopes = string.IsNullOrWhiteSpace(configuredOAuthScopes)
-    ? defaultOAuthScopes
+    ? useLocalIdentityServer
+        ? defaultLocalOAuthScopes
+        : defaultBetaOAuthScopes
     : configuredOAuthScopes;
 var configuredOAuthScheme =
     builder.Configuration["EXPO_PUBLIC_OAUTH_SCHEME"]?.Trim();
 var oauthScheme = string.IsNullOrWhiteSpace(configuredOAuthScheme)
-    ? GetMobileOAuthScheme()
+    ? useLocalIdentityServer
+        ? GetMobileOAuthScheme()
+        : defaultBetaOAuthScheme
     : configuredOAuthScheme;
 var apiPortValue = apiPort.ToString();
 var identityServerPortValue = identityServerPort.ToString();

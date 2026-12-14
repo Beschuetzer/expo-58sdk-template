@@ -7,6 +7,7 @@ const environmentNames = [
   'EXPO_PUBLIC_API_URL',
   'EXPO_PUBLIC_ENV',
   'EXPO_PUBLIC_IDP_URL',
+  'EXPO_PUBLIC_OAUTH_SCHEME',
 ];
 const originalEnvironment = Object.fromEntries(
   environmentNames.map((name) => [name, process.env[name]]),
@@ -79,6 +80,23 @@ test('local development does not use expo-build-properties', () => {
     'expo-notifications',
     { defaultChannel: 'default', mode: 'development' },
   ]);
+});
+
+test('keeps the app scheme when no OAuth scheme override is configured', () => {
+  const { expo } = require('./app.json');
+
+  const result = appConfig({ config: expo });
+
+  expect(result.scheme).toBe(expo.scheme);
+});
+
+test('applies the OAuth scheme override to the native app config', () => {
+  process.env.EXPO_PUBLIC_OAUTH_SCHEME = 'relationshipapp';
+  const { expo } = require('./app.json');
+
+  const result = appConfig({ config: expo });
+
+  expect(result.scheme).toBe('relationshipapp');
 });
 
 test('checked-in EAS profiles leave service URLs for initialization', () => {

@@ -48,9 +48,11 @@ function validateBuildServiceUrls(environment) {
 module.exports = ({ config }) => {
   const environment = process.env;
   validateBuildServiceUrls(environment);
+  const oauthScheme = environment.EXPO_PUBLIC_OAUTH_SCHEME?.trim();
 
   const updatedConfig = {
     ...config,
+    ...(oauthScheme ? { scheme: oauthScheme } : {}),
     plugins: [
       ...(config.plugins ?? []),
       [

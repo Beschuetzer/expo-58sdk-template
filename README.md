@@ -27,12 +27,13 @@ The API currently exposes public `GET /health` and protected `GET /api/v1/me`
 on port `4200`.
 
 Identity-provider settings are configured centrally in `AppHost/Program.cs`
-and supplied to both API and Expo. Aspire starts the local identity-server
-submodule by default when `AUTH_ISSUER_BASE_URL` is unset. Set
-`USE_LOCAL_IDENTITY_SERVER=false` or configure a hosted `AUTH_ISSUER_BASE_URL`
-to use the hosted provider instead. The provider publishes discovery and JWKS
-metadata and handles upstream authentication without exposing provider secrets
-to the mobile app.
+and supplied to both API and Expo. The `useLocalIdentityServer` Aspire
+parameter defaults to `true`; set it to `false` to use the hosted beta identity
+provider at `https://identity-beta.adammajor.com`. `USE_LOCAL_IDENTITY_SERVER`
+explicitly overrides that selection, and a configured `AUTH_ISSUER_BASE_URL`
+selects hosted mode when the environment override is unset. The provider
+publishes discovery and JWKS metadata and handles upstream authentication
+without exposing provider secrets to the mobile app.
 
 Run `npm run dev` to start the local Aspire stack. AppHost uses the local
 identity server by default unless a hosted issuer or
@@ -200,8 +201,9 @@ npm run dev
 This runs the C# Aspire 17 AppHost in `AppHost/`. Aspire starts a MongoDB
 single-member replica set with a persistent data volume, then starts the local
 identity server, API, and mobile app. The local identity server is selected by
-default when `AUTH_ISSUER_BASE_URL` is unset. To use the hosted provider,
-configure its `AUTH_ISSUER_BASE_URL` or explicitly disable local identity:
+the `useLocalIdentityServer` parameter, which defaults to `true`. Set it to
+`false` to use the hosted beta provider. For PowerShell, the
+`USE_LOCAL_IDENTITY_SERVER` environment variable remains an explicit override:
 
 ```powershell
 $env:USE_LOCAL_IDENTITY_SERVER = 'false'
