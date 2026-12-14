@@ -118,6 +118,7 @@ var localIdentityClientRegistration = JsonSerializer.Serialize(new[]
         client_name = "Expo SDK 58 Template (local)",
         application_type = "native",
         redirect_uris = new[] { $"{oauthScheme}://oauth/callback" },
+        post_logout_redirect_uris = new[] { $"{oauthScheme}://oauth/logout" },
         grant_types = new[] { "authorization_code", "refresh_token" },
         response_types = new[] { "code" },
         scope = string.Join(" ", identityClientScopes),
