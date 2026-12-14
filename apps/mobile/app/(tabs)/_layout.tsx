@@ -3,14 +3,14 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
+import { useOAuth2Auth } from 'oauth2-mobile';
+import { getProfilePictureFromClaims } from 'oauth2-mobile/client';
 import React from 'react';
 import type { ColorValue } from 'react-native';
 
 import { useClientOnlyValue } from '@/components/hooks/useClientOnlyValue';
 import { useColorScheme } from '@/components/hooks/useColorScheme';
 import { AppRoutePaths, Routes } from '@/constants/navigation';
-import { useOAuth2Auth } from '@/features/auth/OAuth2AuthProvider';
-import { getProfilePictureFromClaims } from '@/features/auth/client';
 import { useI18n } from '@/utils/i18n';
 import { pageTitleScreenOptions } from '@/utils/pageTitle';
 import {

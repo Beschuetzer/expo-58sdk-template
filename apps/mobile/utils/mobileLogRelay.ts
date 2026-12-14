@@ -4,6 +4,7 @@ import type {
   MobileLogEntry,
 } from '@expo-58sdk-template/shared-types';
 import type { LogEntry } from 'logging';
+import { DefinitiveOAuthRejectionError } from 'oauth2-mobile/errors';
 import { AppState, Platform } from 'react-native';
 
 import { getIsDevelopmentMode } from './environment';
@@ -13,6 +14,12 @@ const MAX_PENDING_LOGS = 500;
 const MAX_UNAUTHENTICATED_RETRIES = 1;
 const FLUSH_DELAY_MS = 500;
 const RETRY_DELAY_MS = 5000;
+const AUTH_RECOVERY_EVENTS: ReadonlySet<string> = new Set([
+  'auth_access_token_refresh_succeeded',
+  'auth_session_restored',
+  'auth_session_refresh_succeeded',
+  'authenticated_action_succeeded',
+]);
 const relayEnabled = getIsDevelopmentMode();
 const isWebPlatform = Platform?.OS === 'web';
 const pendingEntries: LogEntry[] = [];
@@ -22,6 +29,7 @@ let flushInProgress = false;
 let resolvingRelayToken = false;
 let overflowWarningLogged = false;
 let unauthenticatedRetryCount = 0;
+let authRetryPaused = false;
 
 function unrefTimer(timer: ReturnType<typeof setTimeout>): void {
   if (
@@ -35,7 +43,14 @@ function unrefTimer(timer: ReturnType<typeof setTimeout>): void {
 }
 
 function scheduleFlush(delayMs = FLUSH_DELAY_MS, force = false): void {
-  if (!relayEnabled || flushInProgress || pendingEntries.length === 0) return;
+  if (
+    !relayEnabled ||
+    authRetryPaused ||
+    flushInProgress ||
+    pendingEntries.length === 0
+  ) {
+    return;
+  }
   if (flushTimer !== undefined) {
     if (!force) return;
     clearTimeout(flushTimer);
@@ -53,6 +68,24 @@ function requeue(entries: LogEntry[]): void {
   if (pendingEntries.length > MAX_PENDING_LOGS) {
     pendingEntries.length = MAX_PENDING_LOGS;
   }
+}
+
+function resetAuthenticationRetryState(): void {
+  unauthenticatedRetryCount = 0;
+  authRetryPaused = false;
+}
+
+function recordUnauthenticatedFailure(error?: unknown): boolean {
+  if (
+    error instanceof DefinitiveOAuthRejectionError ||
+    unauthenticatedRetryCount >= MAX_UNAUTHENTICATED_RETRIES
+  ) {
+    authRetryPaused = true;
+    return false;
+  }
+
+  unauthenticatedRetryCount += 1;
+  return true;
 }
 
 function getHttpStatusCode(error: unknown): number | undefined {
@@ -83,7 +116,8 @@ async function flushQueue(): Promise<void> {
 
   flushInProgress = true;
   const batch = pendingEntries.splice(0, MAX_BATCH_SIZE);
-  let shouldRetry = false;
+  let shouldScheduleNextFlush = true;
+  let nextFlushDelayMs = FLUSH_DELAY_MS;
   let tokenResolutionFailed = false;
 
   try {
@@ -92,7 +126,7 @@ async function flushQueue(): Promise<void> {
       let accessToken: string | undefined;
       try {
         const { getValidAccessToken } =
-          require('@/features/auth/tokenManager') as typeof import('@/features/auth/tokenManager');
+          require('oauth2-mobile/tokenManager') as typeof import('oauth2-mobile/tokenManager');
         accessToken = (await getValidAccessToken())?.accessToken;
       } catch (error) {
         tokenResolutionFailed = true;
@@ -103,15 +137,15 @@ async function flushQueue(): Promise<void> {
 
       if (!accessToken) {
         requeue(batch);
-        shouldRetry = unauthenticatedRetryCount < MAX_UNAUTHENTICATED_RETRIES;
-        unauthenticatedRetryCount += 1;
+        shouldScheduleNextFlush = recordUnauthenticatedFailure();
+        nextFlushDelayMs = RETRY_DELAY_MS;
         return;
       }
     }
 
-    unauthenticatedRetryCount = 0;
+    resetAuthenticationRetryState();
     const { requestAuthenticatedJson } =
-      require('@/features/auth/authenticatedClient') as typeof import('@/features/auth/authenticatedClient');
+      require('oauth2-mobile/authenticatedClient') as typeof import('oauth2-mobile/authenticatedClient');
     const requestBody: MobileLogBatchRequest = {
       entries: batch.map(toMobileLogEntry),
     };
@@ -132,24 +166,27 @@ async function flushQueue(): Promise<void> {
     const statusCode = getHttpStatusCode(error);
     if ([400, 403, 404, 413, 415].includes(statusCode ?? 0)) {
       console.error('mobile_log_relay_rejected', { statusCode });
-    } else if (tokenResolutionFailed) {
+    } else if (
+      tokenResolutionFailed ||
+      error instanceof DefinitiveOAuthRejectionError
+    ) {
       requeue(batch);
-      shouldRetry = unauthenticatedRetryCount < MAX_UNAUTHENTICATED_RETRIES;
-      unauthenticatedRetryCount += 1;
+      shouldScheduleNextFlush = recordUnauthenticatedFailure(error);
+      nextFlushDelayMs = RETRY_DELAY_MS;
       console.warn('mobile_log_relay_auth_unavailable', {
         errorName: error instanceof Error ? error.name : 'UnknownError',
       });
     } else {
       requeue(batch);
-      shouldRetry = true;
+      nextFlushDelayMs = RETRY_DELAY_MS;
       console.warn('mobile_log_relay_failed', {
         errorName: error instanceof Error ? error.name : 'UnknownError',
       });
     }
   } finally {
     flushInProgress = false;
-    if (pendingEntries.length > 0) {
-      scheduleFlush(shouldRetry ? RETRY_DELAY_MS : FLUSH_DELAY_MS);
+    if (pendingEntries.length > 0 && shouldScheduleNextFlush) {
+      scheduleFlush(nextFlushDelayMs);
     }
   }
 }
@@ -158,6 +195,10 @@ export function queueMobileLogEntry(entry: LogEntry): void {
   if (!relayEnabled) return;
   if (resolvingRelayToken && entry.event.startsWith('auth_access_token_')) {
     return;
+  }
+
+  if (AUTH_RECOVERY_EVENTS.has(entry.event)) {
+    resetAuthenticationRetryState();
   }
 
   if (pendingEntries.length >= MAX_PENDING_LOGS) {
@@ -173,7 +214,10 @@ export function queueMobileLogEntry(entry: LogEntry): void {
 
 if (relayEnabled) {
   AppState?.addEventListener?.('change', (state) => {
-    if (state === 'active' || state === 'background') {
+    if (state === 'active') {
+      resetAuthenticationRetryState();
+      scheduleFlush(0, true);
+    } else if (state === 'background') {
       scheduleFlush(0, true);
     }
   });

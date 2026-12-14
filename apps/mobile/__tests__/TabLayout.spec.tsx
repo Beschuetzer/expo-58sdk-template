@@ -50,11 +50,11 @@ jest.mock('@/components/hooks/useColorScheme', () => ({
   useColorScheme: () => 'light',
 }));
 
-jest.mock('@/features/auth/OAuth2AuthProvider', () => ({
+jest.mock('oauth2-mobile', () => ({
   useOAuth2Auth: () => ({ user: mockAuthUser }),
 }));
 
-jest.mock('@/features/auth/client', () => ({
+jest.mock('oauth2-mobile/client', () => ({
   getProfilePictureFromClaims: () => mockProfilePicture,
 }));
 

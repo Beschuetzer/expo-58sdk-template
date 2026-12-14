@@ -1,4 +1,5 @@
 import '../globals.css';
+import '@/features/auth/setup';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
@@ -12,6 +13,7 @@ import {
 } from 'expo-router/react-navigation';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { OAuth2AuthProvider } from 'oauth2-mobile';
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { Platform } from 'react-native';
@@ -29,7 +31,6 @@ import { DiagnosticErrorBoundary } from '@/components/ErrorBoundary';
 import { useAppState } from '@/components/hooks/tanstack/useAppState';
 import { useOnlineManager } from '@/components/hooks/tanstack/useOnlineManager';
 import { ErrorModal } from '@/components/modals/ErrorModal';
-import { OAuth2AuthProvider } from '@/features/auth/OAuth2AuthProvider';
 import { queryClient, queryPersistOptions } from '@/state/queryClient';
 import { persistor, store } from '@/state/store';
 import { FontProvider, useFont } from '@/utils/font';

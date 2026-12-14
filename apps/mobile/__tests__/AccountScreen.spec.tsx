@@ -86,7 +86,7 @@ jest.mock('@/components/ui/vstack', () => {
   };
 });
 
-jest.mock('@/features/auth/OAuth2AuthProvider', () => ({
+jest.mock('oauth2-mobile', () => ({
   useOAuth2Auth: () => mockAuth,
 }));
 

@@ -1,8 +1,8 @@
 import { useRouter } from 'expo-router';
+import { useOAuth2Auth } from 'oauth2-mobile';
 import { useEffect } from 'react';
 
 import { AppRoutePaths } from '@/constants/navigation';
-import { useOAuth2Auth } from '@/features/auth/OAuth2AuthProvider';
 import { OAuthRedirectScreen } from '@/features/auth/OAuthRedirectScreen';
 
 export default function OAuthCallbackScreen() {

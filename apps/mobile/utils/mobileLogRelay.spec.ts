@@ -33,10 +33,10 @@ function loadRelay(options: RelayTestOptions = {}) {
     AppState: { addEventListener },
     Platform: { OS: options.platform ?? 'ios' },
   }));
-  jest.doMock('@/features/auth/tokenManager', () => ({
+  jest.doMock('oauth2-mobile/tokenManager', () => ({
     getValidAccessToken,
   }));
-  jest.doMock('@/features/auth/authenticatedClient', () => ({
+  jest.doMock('oauth2-mobile/authenticatedClient', () => ({
     requestAuthenticatedJson,
   }));
 
@@ -77,10 +77,10 @@ describe('mobile log relay', () => {
     const requestAuthenticatedJson = jest
       .fn()
       .mockResolvedValue({ data: { accepted: 1 }, token: null });
-    jest.doMock('@/features/auth/tokenManager', () => ({
+    jest.doMock('oauth2-mobile/tokenManager', () => ({
       getValidAccessToken,
     }));
-    jest.doMock('@/features/auth/authenticatedClient', () => ({
+    jest.doMock('oauth2-mobile/authenticatedClient', () => ({
       requestAuthenticatedJson,
     }));
 
@@ -174,7 +174,7 @@ describe('mobile log relay', () => {
     );
   });
 
-  it('limits unauthenticated retries before sending a later batch', async () => {
+  it('pauses after the unauthenticated retry limit until auth recovers', async () => {
     process.env.EXPO_PUBLIC_ENV = 'development';
     jest.useFakeTimers();
 
@@ -188,10 +188,54 @@ describe('mobile log relay', () => {
     relay.queueMobileLogEntry(createLogEntry());
 
     await jest.advanceTimersByTimeAsync(500);
+    expect(getValidAccessToken).toHaveBeenCalledTimes(1);
     await jest.advanceTimersByTimeAsync(5000);
+    expect(getValidAccessToken).toHaveBeenCalledTimes(2);
+    await jest.advanceTimersByTimeAsync(60_000);
+
+    expect(getValidAccessToken).toHaveBeenCalledTimes(2);
+    expect(requestAuthenticatedJson).not.toHaveBeenCalled();
+
+    relay.queueMobileLogEntry(createLogEntry('auth_session_refresh_succeeded'));
     await jest.advanceTimersByTimeAsync(500);
 
     expect(getValidAccessToken).toHaveBeenCalledTimes(3);
+    expect(requestAuthenticatedJson).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retry a definitive OAuth rejection until auth recovers', async () => {
+    process.env.EXPO_PUBLIC_ENV = 'development';
+    jest.useFakeTimers();
+
+    const warning = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const getValidAccessToken = jest.fn();
+    const requestAuthenticatedJson = jest.fn().mockResolvedValue(undefined);
+    const relay = loadRelay({ getValidAccessToken, requestAuthenticatedJson });
+    const { DefinitiveOAuthRejectionError } =
+      require('oauth2-mobile/errors') as typeof import('oauth2-mobile/errors');
+    getValidAccessToken.mockRejectedValue(
+      new DefinitiveOAuthRejectionError('invalid_grant', 'refresh rejected'),
+    );
+    relay.queueMobileLogEntry(createLogEntry());
+
+    await jest.advanceTimersByTimeAsync(500);
+    expect(getValidAccessToken).toHaveBeenCalledTimes(1);
+    expect(warning).toHaveBeenCalledWith('mobile_log_relay_auth_unavailable', {
+      errorName: 'DefinitiveOAuthRejectionError',
+    });
+
+    relay.queueMobileLogEntry(createLogEntry('application_event'));
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(getValidAccessToken).toHaveBeenCalledTimes(1);
+    expect(requestAuthenticatedJson).not.toHaveBeenCalled();
+
+    getValidAccessToken.mockResolvedValue({ accessToken: 'test-token' });
+    relay.queueMobileLogEntry(
+      createLogEntry('auth_access_token_refresh_succeeded'),
+    );
+    await jest.advanceTimersByTimeAsync(500);
+
+    expect(getValidAccessToken).toHaveBeenCalledTimes(2);
     expect(requestAuthenticatedJson).toHaveBeenCalledTimes(1);
   });
 

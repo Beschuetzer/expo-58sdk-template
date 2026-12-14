@@ -1,5 +1,12 @@
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Image } from 'expo-image';
+import { useOAuth2Auth } from 'oauth2-mobile';
+import {
+  type AccountProvider,
+  getAccountProviderFromClaims,
+  getDisplayNameFromClaims,
+  getProfilePictureFromClaims,
+} from 'oauth2-mobile/client';
 import { useEffect, useState, type ComponentProps } from 'react';
 import {
   ThemeAwareButton,
@@ -15,13 +22,6 @@ import { HStack } from '@/components/ui/hstack';
 import { VStack } from '@/components/ui/vstack';
 import { CARD_ARTWORK } from '@/constants/cardArtwork';
 import { COLORS } from '@/constants/colors';
-import { useOAuth2Auth } from '@/features/auth/OAuth2AuthProvider';
-import {
-  type AccountProvider,
-  getAccountProviderFromClaims,
-  getDisplayNameFromClaims,
-  getProfilePictureFromClaims,
-} from '@/features/auth/client';
 import {
   checkExternalServiceConnections,
   type ServiceConnectionStatus,
@@ -139,7 +139,7 @@ export default function AccountScreen() {
     user,
   } = useOAuth2Auth();
   const displayName = user
-    ? (getDisplayNameFromClaims(user.claims) ?? user.subject)
+    ? getDisplayNameFromClaims(user.claims) ?? user.subject
     : undefined;
   const picture = user ? getProfilePictureFromClaims(user.claims) : undefined;
   const accountProvider = user
@@ -147,8 +147,8 @@ export default function AccountScreen() {
     : undefined;
   const email = user ? getClaimText(user.claims, 'email') : undefined;
   const username = user
-    ? (getClaimText(user.claims, 'preferred_username') ??
-      getClaimText(user.claims, 'nickname'))
+    ? getClaimText(user.claims, 'preferred_username') ??
+      getClaimText(user.claims, 'nickname')
     : undefined;
   const subject =
     user?.subject ?? (user ? getClaimText(user.claims, 'sub') : undefined);

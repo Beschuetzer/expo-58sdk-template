@@ -14,7 +14,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ replace: mockReplace }),
 }));
 
-jest.mock('@/features/auth/OAuth2AuthProvider', () => ({
+jest.mock('oauth2-mobile', () => ({
   useOAuth2Auth: () => mockUseOAuth2Auth(),
 }));
 
