@@ -108,7 +108,7 @@ describe('OAuth redirect screens', () => {
     act(() => {
       screen = renderer.create(<OAuthCallbackScreen />);
     });
-    expect(mockReplace).toHaveBeenCalledWith(AppRoutePaths.home);
+    expect(mockReplace).toHaveBeenCalledWith('/(tabs)/(home)');
     act(() => screen.unmount());
 
     mockReplace.mockClear();

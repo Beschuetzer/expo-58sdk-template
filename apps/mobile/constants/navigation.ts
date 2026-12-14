@@ -3,7 +3,7 @@ export enum Routes {
 }
 
 export const AppRoutePaths = {
-  home: '/(tabs)/(home)/index',
+  home: '/(tabs)/(home)',
   account: '/(tabs)/(account)/AccountScreen',
   settings: '/(tabs)/(account)/SettingsScreen',
 } as const;
