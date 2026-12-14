@@ -218,7 +218,7 @@ export default function AccountScreen() {
         </VStack>
       </HStack>
       <ThemeAwareCardSurface
-        backgroundImage={CARD_ARTWORK.relationships}
+        backgroundImage={CARD_ARTWORK.accountOverview}
         borderRadius="$lg"
         p="$5"
       >
@@ -275,7 +275,7 @@ export default function AccountScreen() {
           </ThemeAwareButton>
         </HStack>
         <ThemeAwareCardSurface
-          backgroundImage={CARD_ARTWORK.planning}
+          backgroundImage={CARD_ARTWORK.serviceStatus}
           borderRadius="$lg"
           p="$5"
         >
@@ -301,7 +301,7 @@ export default function AccountScreen() {
             {t('account.profileTitle')}
           </ThemeAwareHeading>
           <ThemeAwareCardSurface
-            backgroundImage={CARD_ARTWORK.relationships}
+            backgroundImage={CARD_ARTWORK.accountOverview}
             borderRadius="$lg"
             p="$5"
           >
@@ -336,7 +336,7 @@ export default function AccountScreen() {
             {t('account.identityTitle')}
           </ThemeAwareHeading>
           <ThemeAwareCardSurface
-            backgroundImage={CARD_ARTWORK.relationships}
+            backgroundImage={CARD_ARTWORK.accountOverview}
             borderRadius="$lg"
             p="$5"
           >
