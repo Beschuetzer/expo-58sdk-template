@@ -52,6 +52,17 @@ Native refresh tokens are persisted with `expo-secure-store`. On web, the
 library uses the API's `HttpOnly` cookie session endpoints instead of storing
 tokens in browser storage.
 
+Native authorization-code exchanges use React Native's `XMLHttpRequest`
+networking path instead of Expo SDK 58's default `expo/fetch` transport, and
+omit browser-session cookies. Web exchanges retain the global fetch transport
+and API cookie session.
+
+Authorization-code exchanges have a 15-second deadline, including response
+body reads. A stalled exchange returns to the account screen with an error so
+the user can start a fresh sign-in; authorization codes are not automatically
+retried. Callback routes also return to the account screen when setup fails or
+no sign-in attempt remains (for example, after the app restarts).
+
 Keep app-specific screens, translations, and Expo Router callback routes in
 the application. Import auth functionality from `oauth2-mobile` for new code;
 the existing `apps/mobile/features/auth` modules are compatibility re-exports.

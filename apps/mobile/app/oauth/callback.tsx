@@ -7,15 +7,20 @@ import { OAuthRedirectScreen } from '@/features/auth/OAuthRedirectScreen';
 
 export default function OAuthCallbackScreen() {
   const router = useRouter();
-  const { isAuthenticated, state } = useOAuth2Auth();
+  const { hasSetupError, isAuthenticated, isReady, state } = useOAuth2Auth();
 
   useEffect(() => {
     if (isAuthenticated && state === 'success') {
       router.replace(AppRoutePaths.home);
-    } else if (state === 'error' || state === 'cancelled') {
+    } else if (
+      state === 'error' ||
+      state === 'cancelled' ||
+      hasSetupError ||
+      (isReady && state === 'idle')
+    ) {
       router.replace(AppRoutePaths.account);
     }
-  }, [isAuthenticated, router, state]);
+  }, [hasSetupError, isAuthenticated, isReady, router, state]);
 
   return (
     <OAuthRedirectScreen

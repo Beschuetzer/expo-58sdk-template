@@ -2,9 +2,15 @@ import type { DiscoveryDocument } from 'expo-auth-session';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
-import { throwIfAborted } from './abort';
+import { awaitWithAbort, throwIfAborted } from './abort';
 import { getOAuth2MobileRuntime } from './config';
-import { DefinitiveOAuthRejectionError } from './errors';
+import {
+  ApiRequestTimeoutError,
+  AUTH_REQUEST_TIMEOUT_MS,
+  DefinitiveOAuthRejectionError,
+} from './errors';
+import { logDebug, logWarn } from './logger';
+import { requestNativeToken } from './nativeTokenRequest';
 import type { StoredAccessToken } from './storage';
 import {
   registerPendingWebRefresh,
@@ -259,6 +265,55 @@ export async function revokeRefreshToken(
   }
 }
 
+async function requestAuthorizationCodeToken(url: string, init: RequestInit) {
+  const endpoint = new URL(url);
+  const startedAt = Date.now();
+  let stage = 'request';
+  logDebug('oauth_token_request_started', {
+    origin: endpoint.origin,
+    path: endpoint.pathname,
+    platform: Platform.OS,
+  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(
+    () => controller.abort(),
+    AUTH_REQUEST_TIMEOUT_MS,
+  );
+  try {
+    const request = { ...init, signal: controller.signal };
+    const response = await awaitWithAbort(
+      Platform.OS === 'web'
+        ? fetch(url, request)
+        : requestNativeToken(url, request),
+      controller.signal,
+    );
+    stage = 'response_body';
+    logDebug('oauth_token_response_received', {
+      durationMs: Date.now() - startedAt,
+      statusCode: response.status,
+    });
+    const result = await awaitWithAbort(
+      response.json() as Promise<TokenResponse>,
+      controller.signal,
+    );
+    return { response, result };
+  } catch (error) {
+    logWarn('oauth_token_request_failed', {
+      durationMs: Date.now() - startedAt,
+      errorName: controller.signal.aborted
+        ? 'ApiRequestTimeoutError'
+        : error instanceof Error
+          ? error.name
+          : 'UnknownError',
+      stage,
+    });
+    if (controller.signal.aborted) throw new ApiRequestTimeoutError();
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 export async function exchangeAuthorizationCode({
   code,
   codeVerifier,
@@ -274,18 +329,21 @@ export async function exchangeAuthorizationCode({
     throw new Error('The identity provider does not publish a token endpoint.');
   }
 
-  const response = await fetch(discovery.tokenEndpoint, {
-    body: new URLSearchParams({
-      client_id: MOBILE_OAUTH_CLIENT_ID,
-      code,
-      code_verifier: codeVerifier,
-      grant_type: 'authorization_code',
-      redirect_uri: redirectUri,
-    }).toString(),
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    method: 'POST',
-  });
-  const result = (await response.json()) as TokenResponse;
+  const { response, result } = await requestAuthorizationCodeToken(
+    discovery.tokenEndpoint,
+    {
+      body: new URLSearchParams({
+        client_id: MOBILE_OAUTH_CLIENT_ID,
+        code,
+        code_verifier: codeVerifier,
+        grant_type: 'authorization_code',
+        redirect_uri: redirectUri,
+      }).toString(),
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      method: 'POST',
+      credentials: 'omit',
+    },
+  );
 
   if (
     !response.ok ||
@@ -322,7 +380,7 @@ export async function exchangeAuthorizationCodeForCurrentPlatform(input: {
     return exchangeAuthorizationCode(input);
   }
 
-  const response = await fetch(
+  const { response, result } = await requestAuthorizationCodeToken(
     `${getOAuth2MobileRuntime().getBackendUrl()}/auth/token`,
     {
       body: new URLSearchParams({
@@ -335,7 +393,6 @@ export async function exchangeAuthorizationCodeForCurrentPlatform(input: {
       method: 'POST',
     },
   );
-  const result = (await response.json()) as TokenResponse;
   if (!response.ok || !hasValidTokenMetadata(result)) {
     throw new Error(
       typeof result.error_description === 'string'

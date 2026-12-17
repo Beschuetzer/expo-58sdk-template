@@ -99,6 +99,23 @@ describe('OAuth redirect screens', () => {
     act(() => screen.unmount());
   });
 
+  it.each([
+    { isReady: true, hasSetupError: false },
+    { isReady: false, hasSetupError: true },
+  ])('leaves an orphaned callback or failed setup: %j', (setup) => {
+    mockUseOAuth2Auth.mockReturnValue({
+      ...setup,
+      isAuthenticated: false,
+      state: 'idle',
+    });
+    let screen!: renderer.ReactTestRenderer;
+    act(() => {
+      screen = renderer.create(<OAuthCallbackScreen />);
+    });
+    expect(mockReplace).toHaveBeenCalledWith(AppRoutePaths.account);
+    act(() => screen.unmount());
+  });
+
   it('routes successful and failed callback states to their existing destinations', () => {
     let screen!: renderer.ReactTestRenderer;
     mockUseOAuth2Auth.mockReturnValue({

@@ -342,6 +342,7 @@ export function useOAuth2AuthState() {
       redirectUri,
     })
       .then(async (token) => {
+        logDebug('auth_sign_in_token_persist_started');
         await saveAccessToken(token);
         logInfo('oauth_authorization_code_exchange_succeeded');
         setIsAuthenticated(true);

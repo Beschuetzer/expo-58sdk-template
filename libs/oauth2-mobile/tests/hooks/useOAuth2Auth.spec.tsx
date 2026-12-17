@@ -10,6 +10,7 @@ import {
   RefreshOutcomeUnknownError,
 } from '../../src/errors';
 import { useOAuth2AuthState } from '../../src/hooks/useOAuth2Auth';
+import { mockNativeTokenRequest } from '../testRuntime';
 
 const storedToken = {
   accessToken: 'stored-access-token',
@@ -559,6 +560,93 @@ describe('useOAuth2AuthState', () => {
     expect(auth().user).toEqual(authenticatedUser);
   });
 
+  it('authenticates again after provider logout when the default fetch transport stalls', async () => {
+    const client =
+      jest.requireActual<typeof import('../../src/client')>('../../src/client');
+    mockExchangeAuthorizationCode.mockImplementation(
+      client.exchangeAuthorizationCodeForCurrentPlatform,
+    );
+    const tokenResponse = (code: string) =>
+      new Response(
+        JSON.stringify({
+          access_token: `${code}-access-token`,
+          id_token: `${code}-id-token`,
+          refresh_token: `${code}-refresh-token`,
+          expires_in: 600,
+          scope: 'openid profile email offline_access',
+          token_type: 'Bearer',
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    const defaultFetch = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(tokenResponse('first'))
+      .mockImplementation(() => new Promise(() => {}));
+    mockNativeTokenRequest.mockImplementation(async (_url, init) => {
+      const body = new URLSearchParams(String(init?.body));
+      const code = body.get('code');
+      if (!code) throw new Error('Missing authorization code.');
+      return tokenResponse(code);
+    });
+    let session: typeof storedToken | null = null;
+    mockLoadAccessToken.mockImplementation(async () => session);
+    mockSaveAccessToken.mockImplementation(
+      async (token: typeof storedToken) => {
+        session = token;
+      },
+    );
+    mockClearAuthenticatedSession.mockImplementation(async () => {
+      session = null;
+    });
+    mockCreateProviderLogoutUrl.mockReturnValue(
+      'https://identity.example.com/logout',
+    );
+    const auth = await renderAuth();
+    try {
+      await completePrompt(auth, {
+        type: 'success',
+        url: 'oauth-test-scheme://oauth/callback?code=first&state=test-state',
+        params: { code: 'first', state: 'test-state' },
+      });
+      expect(auth().state).toBe('success');
+      expect(auth().isAuthenticated).toBe(true);
+
+      await act(async () => {
+        await auth().resetAuthentication();
+        await flushPromises();
+      });
+      expect(mockOpenAuthSessionAsync).toHaveBeenCalledWith(
+        'https://identity.example.com/logout',
+        'oauth-test-scheme://oauth/logout',
+      );
+      expect(auth().isAuthenticated).toBe(false);
+      expect(session).toBeNull();
+
+      mockRequestState = 'second-state';
+      mockCodeVerifier = 'second-verifier';
+      await completePrompt(auth, {
+        type: 'success',
+        url: 'oauth-test-scheme://oauth/callback?code=second&state=second-state',
+        params: { code: 'second', state: 'second-state' },
+      });
+      expect(auth().state).toBe('success');
+      expect(auth().isAuthenticated).toBe(true);
+      expect(auth().user).toEqual(authenticatedUser);
+      expect(session).toMatchObject({
+        accessToken: 'second-access-token',
+        refreshToken: 'second-refresh-token',
+      });
+      expect(mockNativeTokenRequest).toHaveBeenCalledTimes(2);
+      expect(mockNativeTokenRequest.mock.calls[1][1]).toMatchObject({
+        body: expect.stringContaining('code_verifier=second-verifier'),
+        credentials: 'omit',
+      });
+      expect(defaultFetch).not.toHaveBeenCalled();
+    } finally {
+      defaultFetch.mockRestore();
+    }
+  });
+
   it('runs a pending authenticated action after sign-in completes', async () => {
     mockGetValidAccessToken.mockResolvedValue(refreshedToken);
     mockPromptResponse = {
@@ -657,6 +745,59 @@ describe('useOAuth2AuthState', () => {
 
     expect(auth().state).toBe('error');
     expect(auth().isAuthenticated).toBe(false);
+  });
+
+  it('leaves loading and ignores a late token response after an exchange timeout', async () => {
+    const client =
+      jest.requireActual<typeof import('../../src/client')>('../../src/client');
+    mockExchangeAuthorizationCode.mockImplementation(
+      client.exchangeAuthorizationCodeForCurrentPlatform,
+    );
+    let resolveFetch!: (response: Response) => void;
+    const fetchSpy = jest.spyOn(global, 'fetch').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    mockPromptResponse = {
+      type: 'success',
+      url: 'oauth-test-scheme://oauth/callback?code=auth-code&state=test-state',
+      params: { code: 'auth-code', state: 'test-state' },
+    };
+    const auth = await renderAuth();
+    jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+    try {
+      await completePrompt(auth);
+      expect(auth().state).toBe('loading');
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(AUTH_REQUEST_TIMEOUT_MS);
+      });
+      expect(auth().state).toBe('error');
+      expect(mockLogWarn).toHaveBeenCalledWith(
+        'oauth_authorization_code_exchange_failed',
+        { errorName: 'ApiRequestTimeoutError' },
+      );
+      await act(async () => {
+        resolveFetch({
+          ok: true,
+          json: async () => ({
+            access_token: 'late-access-token',
+            expires_in: 3600,
+            token_type: 'Bearer',
+          }),
+        } as Response);
+        await flushPromises();
+      });
+      expect(auth().isAuthenticated).toBe(false);
+      expect(mockSaveAccessToken).not.toHaveBeenCalled();
+      await act(async () => {
+        await auth().callAuthenticatedEndpoint();
+      });
+      expect(auth().state).toBe('authenticating');
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 
   it('handles non-Error authorization-code exchange failures', async () => {

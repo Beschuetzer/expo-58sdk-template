@@ -15,7 +15,11 @@ import {
   revokeRefreshToken,
   refreshAccessToken,
 } from '../src/client';
-import { DefinitiveOAuthRejectionError } from '../src/errors';
+import {
+  ApiRequestTimeoutError,
+  AUTH_REQUEST_TIMEOUT_MS,
+  DefinitiveOAuthRejectionError,
+} from '../src/errors';
 import { getValidAccessToken } from '../src/tokenManager';
 
 jest.mock('oauth2-mobile/tokenManager', () => ({
@@ -43,6 +47,7 @@ describe('auth client', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+    jest.useRealTimers();
     Object.defineProperty(require('react-native'), 'Platform', {
       configurable: true,
       value: { OS: 'android' },
@@ -593,8 +598,49 @@ describe('auth client', () => {
       body: expect.stringContaining('code=auth-code'),
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       method: 'POST',
+      credentials: 'omit',
+      signal: expect.any(AbortSignal),
     });
   });
+
+  it.each(['android', 'web'])(
+    'bounds a stalled %s code exchange, including response body reads',
+    async (os) => {
+      Object.defineProperty(require('react-native'), 'Platform', {
+        configurable: true,
+        value: { OS: os },
+      });
+      jest.useFakeTimers();
+      const fetchSpy = jest
+        .spyOn(global, 'fetch')
+        .mockImplementationOnce(() => new Promise(() => {}))
+        .mockResolvedValueOnce({
+          ...makeResponse({}, 200),
+          json: () => new Promise(() => {}),
+        });
+
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const exchange = exchangeAuthorizationCodeForCurrentPlatform({
+          code: 'auth-code',
+          codeVerifier: 'challenge',
+          discovery: { tokenEndpoint: 'https://identity.example.com/token' },
+          redirectUri: 'oauth-test-scheme://oauth/callback',
+        });
+        const outcome = exchange.then(
+          () => null,
+          (error: unknown) => error,
+        );
+        await jest.advanceTimersByTimeAsync(AUTH_REQUEST_TIMEOUT_MS - 1);
+        const signal = fetchSpy.mock.calls[attempt][1]?.signal;
+        expect(signal?.aborted).toBe(false);
+        await jest.advanceTimersByTimeAsync(1);
+        expect(await outcome).toBeInstanceOf(ApiRequestTimeoutError);
+        expect(signal?.aborted).toBe(true);
+      }
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(jest.getTimerCount()).toBe(0);
+    },
+  );
 
   it('uses the identity provider for native authorization-code exchange', async () => {
     Object.defineProperty(require('react-native'), 'Platform', {
@@ -705,6 +751,7 @@ describe('auth client', () => {
       credentials: 'include',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       method: 'POST',
+      signal: expect.any(AbortSignal),
     });
   });
 
