@@ -141,10 +141,10 @@ export function ThemeAwareTimePicker({
   const selectedDate = isValidDate(value) ? value : undefined;
   const pickerValue = selectedDate ?? new Date();
   const fieldValue = selectedDate
-    ? (formatDate?.(selectedDate, locale) ??
+    ? formatDate?.(selectedDate, locale) ??
       (mode === 'datetime'
         ? selectedDate.toLocaleString(locale)
-        : selectedDate.toLocaleDateString(locale)))
+        : selectedDate.toLocaleDateString(locale))
     : '';
   const pickerLabels =
     mode === 'datetime'
@@ -168,11 +168,11 @@ export function ThemeAwareTimePicker({
   const resolvedTextColor = pickerTextColor ?? themeColors.text;
   const resolvedAccentColor = accentColor ?? themeColors.tint;
   const iosDisplay: IOSNativeProps['display'] =
-    display === 'calendar' ? 'inline' : (display ?? 'inline');
+    display === 'calendar' ? 'inline' : display ?? 'inline';
   const androidDisplay: AndroidNativeProps['display'] =
     display === 'compact' || display === 'inline'
       ? 'default'
-      : (display ?? 'default');
+      : display ?? 'default';
   const androidTimeDisplay: AndroidNativeProps['display'] =
     display === 'spinner' ? 'spinner' : 'default';
 

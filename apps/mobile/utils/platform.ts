@@ -2,9 +2,7 @@ import { logWhenDevelopmentMode } from './logging';
 
 export function displayAlert(object: object | null) {
   logWhenDevelopmentMode(
-    object
-      ? JSON.stringify(object, null, 2)
-      : (object ?? 'displayAlert called'),
+    object ? JSON.stringify(object, null, 2) : object ?? 'displayAlert called',
   );
 }
 

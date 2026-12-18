@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import {
-  seedExamples,
-  type ExampleSeedClient,
-} from './seed-examples';
+import { seedExamples, type ExampleSeedClient } from './seed-examples';
 
 type UpsertArgs = Parameters<ExampleSeedClient['example']['upsert']>[0];
 

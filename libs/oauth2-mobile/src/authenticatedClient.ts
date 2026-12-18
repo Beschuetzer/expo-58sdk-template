@@ -165,8 +165,8 @@ export async function requestAuthenticatedJson<T>(
         response.status,
         result && typeof result.message === 'string'
           ? result.message
-          : (options.fallbackErrorMessage?.(response.status) ??
-              `Request failed with HTTP ${response.status}`),
+          : options.fallbackErrorMessage?.(response.status) ??
+            `Request failed with HTTP ${response.status}`,
       );
     }
     if (!options.suppressLogging) {

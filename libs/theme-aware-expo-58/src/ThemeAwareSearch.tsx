@@ -91,9 +91,7 @@ export type ThemeAwareSearchDateFieldConfig = Omit<
 };
 
 export type ThemeAwareSearchDateField<FilterValuesT extends object> = {
-  [
-    Key in ThemeAwareSearchDateKey<FilterValuesT>
-  ]: ThemeAwareSearchDateFieldConfig & {
+  [Key in ThemeAwareSearchDateKey<FilterValuesT>]: ThemeAwareSearchDateFieldConfig & {
     filterKey: Key;
     type: 'date';
   };
@@ -132,7 +130,11 @@ export type ThemeAwareSearchSortOrder = 'ascending' | 'descending';
 type ThemeAwareSearchModal = 'search' | 'filters' | 'sort';
 
 export type ThemeAwareSearchSortValue =
-  string | number | Date | null | undefined;
+  | string
+  | number
+  | Date
+  | null
+  | undefined;
 
 export type ThemeAwareSearchSortOption<ItemT> = ThemeAwareDropdownOption & {
   compareValues?: (

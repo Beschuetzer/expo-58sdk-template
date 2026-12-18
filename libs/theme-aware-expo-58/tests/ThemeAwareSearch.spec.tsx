@@ -333,11 +333,11 @@ function createSearch(
           showWhen: ({ filters }) =>
             Boolean(
               filters.minimumAmount &&
-              !Number.isFinite(Number(filters.minimumAmount)),
+                !Number.isFinite(Number(filters.minimumAmount)),
             ) ||
             Boolean(
               filters.maximumAmount &&
-              !Number.isFinite(Number(filters.maximumAmount)),
+                !Number.isFinite(Number(filters.maximumAmount)),
             ),
           textProps: { color: '$error600', size: 'sm' },
         },

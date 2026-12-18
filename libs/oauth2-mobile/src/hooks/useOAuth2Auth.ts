@@ -43,7 +43,12 @@ import {
 WebBrowser.maybeCompleteAuthSession();
 
 export type OAuth2AuthState =
-  'idle' | 'authenticating' | 'loading' | 'success' | 'cancelled' | 'error';
+  | 'idle'
+  | 'authenticating'
+  | 'loading'
+  | 'success'
+  | 'cancelled'
+  | 'error';
 
 const AUTH_REQUEST_PREPARATION_TIMEOUT_MS = 15_000;
 

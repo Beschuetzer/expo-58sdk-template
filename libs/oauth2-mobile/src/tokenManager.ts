@@ -57,7 +57,8 @@ export class MissingRefreshTokenError extends Error {
 }
 
 let cachedDiscovery:
-  { issuerUrl: string; discovery: DiscoveryDocument } | undefined;
+  | { issuerUrl: string; discovery: DiscoveryDocument }
+  | undefined;
 const pendingRefreshes = new Map<string, PendingRefresh>();
 let pendingWebRefresh: PendingWebRefresh | undefined;
 

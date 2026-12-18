@@ -127,7 +127,7 @@ export function ThemeAwareInfiniteScrollList<ItemT>(
     ListEmptyComponent
   );
   const itemHorizontalGutter =
-    p === undefined ? (px ?? THEME_AWARE_CONTENT_HORIZONTAL_GUTTER) : p;
+    p === undefined ? px ?? THEME_AWARE_CONTENT_HORIZONTAL_GUTTER : p;
   const renderGutteredItem = useCallback<
     NonNullable<FlashListProps<ItemT>['renderItem']>
   >(

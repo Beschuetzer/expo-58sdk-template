@@ -155,10 +155,7 @@ test('unknown API routes return a not found response', async (t) => {
   await listen(server);
   t.after(() => server.close());
 
-  const response = await get(
-    server,
-    '/api/v1/unknown-resource/123',
-  );
+  const response = await get(server, '/api/v1/unknown-resource/123');
 
   assert.equal(response.statusCode, 404);
   assert.equal(response.body.status, 'not_found');

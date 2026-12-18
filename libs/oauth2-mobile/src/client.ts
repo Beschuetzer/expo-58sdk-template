@@ -441,9 +441,7 @@ export async function refreshAccessToken(
             ? result.id_token
             : token?.idToken,
         scope:
-          typeof result.scope === 'string'
-            ? result.scope
-            : (token?.scope ?? ''),
+          typeof result.scope === 'string' ? result.scope : token?.scope ?? '',
         tokenType: 'Bearer' as const,
       };
     })();

@@ -51,7 +51,8 @@ describe('EntityDeleteButton', () => {
     expect(onDelete).not.toHaveBeenCalled();
 
     const actions = mockAlert.mock.calls[0]?.[2] as
-      { onPress?: () => void; style?: string; text: string }[] | undefined;
+      | { onPress?: () => void; style?: string; text: string }[]
+      | undefined;
     expect(actions?.[0]).toMatchObject({
       style: 'cancel',
       text: 'common.cancel',

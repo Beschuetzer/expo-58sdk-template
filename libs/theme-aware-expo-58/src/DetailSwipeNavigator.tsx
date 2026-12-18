@@ -238,7 +238,7 @@ export function DetailNavigationCollectionRegistration({
 
 function useDetailNavigationCollection(source?: string) {
   const registry = useContext(DetailNavigationRegistryContext);
-  return source ? (registry?.collections.get(source) ?? null) : null;
+  return source ? registry?.collections.get(source) ?? null : null;
 }
 
 export function DetailSwipeNavigator({
@@ -471,12 +471,12 @@ export function DetailSwipeNavigator({
 
       return Boolean(
         direction === 'next' &&
-        collection.fetchNextPage &&
-        collection.hasNextPage &&
-        !collection.isFetching &&
-        !collection.isFetchingNextPage &&
-        !collection.isFetchNextPageError &&
-        !pendingDirection,
+          collection.fetchNextPage &&
+          collection.hasNextPage &&
+          !collection.isFetching &&
+          !collection.isFetchingNextPage &&
+          !collection.isFetchNextPageError &&
+          !pendingDirection,
       );
     },
     [
@@ -572,7 +572,7 @@ export function DetailSwipeNavigator({
   const loadMoreError =
     navigationError ??
     (collection?.isFetchNextPageError
-      ? (collection.errorMessage ?? t('detailNavigation.loadMoreError'))
+      ? collection.errorMessage ?? t('detailNavigation.loadMoreError')
       : null);
 
   return (
