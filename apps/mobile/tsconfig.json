@@ -2,12 +2,31 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true,
+    "types": [
+      "jest",
+      "node"
+    ],
     "paths": {
       "@/*": [
-        "./src/*"
+        "./*"
       ],
-      "@/assets/*": [
-        "./assets/*"
+      "theme-aware-expo-58": [
+        "../../libs/theme-aware-expo-58/src/index.ts"
+      ],
+      "@gluestack-ui/utils/*": [
+        "../../node_modules/@gluestack-ui/utils/*"
+      ],
+      "@expo-58sdk-template/shared-types": [
+        "../../libs/shared-types/src/index.ts"
+      ],
+      "oauth2-mobile": [
+        "../../libs/oauth2-mobile/src/index.ts"
+      ],
+      "oauth2-mobile/*": [
+        "../../libs/oauth2-mobile/src/*"
+      ],
+      "logging": [
+        "../../libs/logging/src/index.ts"
       ]
     }
   },
@@ -15,6 +34,7 @@
     "**/*.ts",
     "**/*.tsx",
     ".expo/types/**/*.ts",
-    "expo-env.d.ts"
+    "expo-env.d.ts",
+    "nativewind-env.d.ts"
   ]
 }

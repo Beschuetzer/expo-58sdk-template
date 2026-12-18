@@ -1,0 +1,16 @@
+{
+  "name": "oauth2",
+  "version": "1.0.0",
+  "private": true,
+  "main": "../../dist/libs/oauth2/index.js",
+  "types": "src/index.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "tsx --test src/config.spec.ts src/router.spec.ts"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "express-oauth2-jwt-bearer": "^1.7.1"
+  }
+}

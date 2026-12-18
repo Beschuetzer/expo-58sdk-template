@@ -1,0 +1,4 @@
+[submodule "apps/identity-server"]
+	path = apps/identity-server
+	url = https://github.com/Beschuetzer/identity-server.git
+	branch = main

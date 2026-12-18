@@ -1,0 +1,35 @@
+{
+  "cli": {
+    "version": ">= 7.3.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "preview": {
+      "env": {
+        "EXPO_PUBLIC_LOG_LEVEL": "debug",
+        "EXPO_PUBLIC_ENV": "production",
+        "EXPO_PUBLIC_OAUTH_SCOPES": "openid profile email offline_access relationships:read relationships:create relationships:invite relationships:accept-invite payment-requests:read payment-requests:write"
+      },
+      "distribution": "internal",
+      "autoIncrement": true,
+      "node": "22.13.0"
+    },
+    "production": {
+      "env": {
+        "EXPO_PUBLIC_LOG_LEVEL": "silent",
+        "EXPO_PUBLIC_ENV": "production",
+        "EXPO_PUBLIC_OAUTH_SCOPES": "openid profile email offline_access relationships:read relationships:create relationships:invite relationships:accept-invite payment-requests:read payment-requests:write"
+      },
+      "autoIncrement": true,
+      "node": "22.13.0"
+    }
+  },
+  "submit": {
+    "production": {
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
+      }
+    }
+  }
+}
