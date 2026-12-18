@@ -11,6 +11,8 @@ const templateOAuth2MobileName = 'oauth2-mobile';
 const templateSolutionFileName = 'ExpoSDK58Template.slnx';
 const templateAppHostProjectFileName = 'ExpoSDK58Template.AppHost.csproj';
 const projectId = '00000000-0000-0000-0000-000000000001';
+const expectedOAuthScopes = 'openid profile email offline_access';
+const staleOAuthScopes = `${expectedOAuthScopes} relationships:read`;
 const referenceFiles = [
   'AGENTS.md',
   'package.json',
@@ -266,8 +268,8 @@ function createFixture(t) {
   });
   writeJson(root, 'apps/mobile/eas.json', {
     build: {
-      preview: { env: {} },
-      production: { env: {} },
+      preview: { env: { EXPO_PUBLIC_OAUTH_SCOPES: staleOAuthScopes } },
+      production: { env: { EXPO_PUBLIC_OAUTH_SCOPES: staleOAuthScopes } },
     },
   });
   writeText(
@@ -711,6 +713,7 @@ test('reruns update workspace packages and references consistently', (t) => {
       'https://identity.example.test/tenant/resources/api',
     );
     assert.equal(env.EXPO_PUBLIC_OAUTH_SCHEME, 'secondapp');
+    assert.equal(env.EXPO_PUBLIC_OAUTH_SCOPES, expectedOAuthScopes);
   }
 
   for (const relativePath of referenceFiles) {

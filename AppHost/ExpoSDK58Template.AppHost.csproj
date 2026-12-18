@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsAspireHost>true</IsAspireHost>
-    <UserSecretsId>relationship-app-apphost</UserSecretsId>
+    <UserSecretsId>app-apphost-secrets</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

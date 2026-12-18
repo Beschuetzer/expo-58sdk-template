@@ -70,6 +70,7 @@ const oauth2ReferenceFiles = [
 ];
 const EAS_PROJECT_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const OAUTH_SCOPES = 'openid profile email offline_access';
 const EXPO_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const IOS_BUNDLE_IDENTIFIER_PATTERN =
   /^[A-Za-z0-9][A-Za-z0-9-]*(?:\.[A-Za-z0-9][A-Za-z0-9-]*)+$/;
@@ -685,6 +686,7 @@ async function main() {
           EXPO_PUBLIC_ENV: 'production',
           EXPO_PUBLIC_API_URL: apiUrl,
           EXPO_PUBLIC_IDP_URL: issuerUrl,
+          EXPO_PUBLIC_OAUTH_SCOPES: OAUTH_SCOPES,
           EXPO_PUBLIC_OAUTH_AUDIENCE: audience,
           EXPO_PUBLIC_OAUTH_SCHEME: scheme,
         };
