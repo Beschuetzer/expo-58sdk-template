@@ -240,15 +240,18 @@ function ensureIdentityServerPrismaClients() {
   }
 }
 
-function installProjectDependencies() {
+function installRootWorkspaceDependencies() {
+  console.log('\nInstalling root workspace dependencies...');
+  runNpmInstall(root, 'Root workspace');
+}
+
+function installIdentityServerDependencies() {
   if (!fs.existsSync(identityServerPackagePath)) {
     throw new Error(
       'The apps/identity-server submodule is not initialized. Run "git submodule update --init --recursive" from the repository root and retry.',
     );
   }
 
-  console.log('\nInstalling root workspace dependencies...');
-  runNpmInstall(root, 'Root workspace');
   console.log('\nInstalling identity-server dependencies...');
   runNpmInstall(identityServerRoot, 'Identity-server');
   ensureIdentityServerPrismaClients();
@@ -691,12 +694,16 @@ async function main() {
       }
     });
 
+    if (hasSubmodules) {
+      installRootWorkspaceDependencies();
+    }
+
     rl.close();
     const easProjectId = ensureEasProject();
     renameAppHostProjectFile(appHostProject, solutionFilePath, slug);
     renameSolutionFile(solutionFilePath, slug);
     if (hasSubmodules) {
-      installProjectDependencies();
+      installIdentityServerDependencies();
     }
 
     console.log('\nInitialized mobile deployment configuration.');

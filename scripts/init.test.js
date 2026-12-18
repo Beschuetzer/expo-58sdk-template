@@ -65,6 +65,7 @@ function createNpmStub(root) {
   const stubDirectory = path.join(root, 'npm-stub');
   const logPath = path.join(stubDirectory, 'install-calls.jsonl');
   const stubScriptPath = path.join(stubDirectory, 'npm-stub.js');
+  const npxStubScriptPath = path.join(stubDirectory, 'npx-stub.js');
   fs.mkdirSync(stubDirectory, { recursive: true });
 
   const stubScript = [
@@ -80,17 +81,39 @@ function createNpmStub(root) {
     '  }',
     '}',
   ].join('\n');
+  const npxStubScript = [
+    "const fs = require('node:fs');",
+    "const path = require('node:path');",
+    "const call = { command: 'npx', cwd: process.cwd(), args: process.argv.slice(2) };",
+    'fs.appendFileSync(process.env.INIT_TEST_NPM_LOG, `${JSON.stringify(call)}\\n`);',
+    "const appJsonPath = path.join(process.cwd(), 'app.json');",
+    "const appJson = JSON.parse(fs.readFileSync(appJsonPath, 'utf8'));",
+    'appJson.expo.extra = appJson.expo.extra ?? {};',
+    'appJson.expo.extra.eas = {',
+    '  ...appJson.expo.extra.eas,',
+    `  projectId: '${projectId}',`,
+    '};',
+    'fs.writeFileSync(appJsonPath, `${JSON.stringify(appJson, null, 2)}\\n`);',
+  ].join('\n');
   fs.writeFileSync(stubScriptPath, `${stubScript}\n`);
+  fs.writeFileSync(npxStubScriptPath, `${npxStubScript}\n`);
 
   if (process.platform === 'win32') {
     fs.writeFileSync(
       path.join(stubDirectory, 'npm.cmd'),
       '@echo off\r\nnode "%INIT_TEST_NPM_STUB_SCRIPT%" %*\r\nexit /b %ERRORLEVEL%\r\n',
     );
+    fs.writeFileSync(
+      path.join(stubDirectory, 'npx.cmd'),
+      '@echo off\r\nnode "%INIT_TEST_NPX_STUB_SCRIPT%" %*\r\nexit /b %ERRORLEVEL%\r\n',
+    );
   } else {
     const npmCommandPath = path.join(stubDirectory, 'npm');
     fs.writeFileSync(npmCommandPath, `#!/usr/bin/env node\n${stubScript}\n`);
     fs.chmodSync(npmCommandPath, 0o755);
+    const npxCommandPath = path.join(stubDirectory, 'npx');
+    fs.writeFileSync(npxCommandPath, `#!/usr/bin/env node\n${npxStubScript}\n`);
+    fs.chmodSync(npxCommandPath, 0o755);
   }
 
   const systemPath = process.env.PATH ?? process.env.Path ?? '';
@@ -100,6 +123,7 @@ function createNpmStub(root) {
       PATH: `${stubDirectory}${path.delimiter}${systemPath}`,
       INIT_TEST_NPM_LOG: logPath,
       INIT_TEST_NPM_STUB_SCRIPT: stubScriptPath,
+      INIT_TEST_NPX_STUB_SCRIPT: npxStubScriptPath,
     },
     logPath,
   };
@@ -419,6 +443,10 @@ test('initializes the pinned submodule from a plain clone', (t) => {
     cloneRoot,
   ]);
 
+  const appJson = readJson({ root: cloneRoot }, 'apps/mobile/app.json');
+  delete appJson.expo.extra.eas.projectId;
+  writeJson(cloneRoot, 'apps/mobile/app.json', appJson);
+
   const npmStub = createNpmStub(cloneRoot);
   const submoduleEnvironment = {
     ...npmStub.env,
@@ -465,6 +493,11 @@ test('initializes the pinned submodule from a plain clone', (t) => {
         args: ['install', '--no-audit', '--no-fund'],
       },
       {
+        command: 'npx',
+        cwd: path.join(cloneRoot, 'apps', 'mobile'),
+        args: ['--yes', 'eas-cli@latest', 'init'],
+      },
+      {
         cwd: path.join(cloneRoot, 'apps', 'identity-server'),
         args: ['install', '--no-audit', '--no-fund'],
       },
@@ -473,7 +506,13 @@ test('initializes the pinned submodule from a plain clone', (t) => {
         args: ['run', 'prisma:generate'],
       },
     ],
-    'root dependencies, identity-server dependencies, and Prisma clients should be prepared separately',
+    'root dependencies should be installed before EAS initialization, followed by identity-server dependencies and Prisma clients',
+  );
+  assert.equal(
+    readJson({ root: cloneRoot }, 'apps/mobile/app.json').expo.extra.eas
+      .projectId,
+    projectId,
+    'EAS initialization should write the project ID',
   );
 });
 
