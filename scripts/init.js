@@ -6,6 +6,7 @@ const readline = require('node:readline/promises');
 
 const root = path.resolve(__dirname, '..');
 const appHostRoot = path.join(root, 'AppHost');
+const appHostProgramPath = path.join(appHostRoot, 'Program.cs');
 const rootPackagePath = path.join(root, 'package.json');
 const lockfilePath = path.join(root, 'package-lock.json');
 const aspireConfigPath = path.join(appHostRoot, 'aspire.config.json');
@@ -191,6 +192,25 @@ function initializeSubmodules() {
     );
   }
 
+  const identityServerResult = spawnSync(
+    'git',
+    ['submodule', 'update', '--remote', '--', 'apps/identity-server'],
+    {
+      cwd: root,
+      stdio: 'inherit',
+    },
+  );
+  if (identityServerResult.error) {
+    throw new Error(
+      `Unable to start identity-server branch update: ${identityServerResult.error.message}`,
+    );
+  }
+  if (identityServerResult.status !== 0) {
+    throw new Error(
+      'Identity-server submodule update failed. Run "git submodule update --remote -- apps/identity-server" from the repository root and retry.',
+    );
+  }
+
   return true;
 }
 
@@ -308,6 +328,25 @@ function findAppHostProjectFile(solutionFilePath) {
     solutionContents,
     solutionProjectReference,
   };
+}
+
+function renameMongoResource(slug) {
+  const contents = fs.readFileSync(appHostProgramPath, 'utf8');
+  const mongoResourcePattern = /(builder\.AddMongoDB\(\s*")[^"]+("\s*\))/g;
+  const matches = [...contents.matchAll(mongoResourcePattern)];
+  if (matches.length !== 1) {
+    throw new Error(
+      `Expected exactly one MongoDB resource registration in AppHost/Program.cs, found ${matches.length}.`,
+    );
+  }
+
+  const updatedContents = contents.replace(
+    mongoResourcePattern,
+    (_match, prefix, suffix) => `${prefix}${slug}${suffix}`,
+  );
+  if (updatedContents !== contents) {
+    fs.writeFileSync(appHostProgramPath, updatedContents, 'utf8');
+  }
 }
 
 function renameSolutionFile(solutionFilePath, slug) {
@@ -664,6 +703,7 @@ async function main() {
     const audience = createOAuthAudience(issuerUrl);
     const solutionFilePath = findSolutionFile();
     const appHostProject = findAppHostProjectFile(solutionFilePath);
+    renameMongoResource(slug);
 
     updateJson(mobileAppConfigPath, (config) => {
       config.expo.name = displayName;

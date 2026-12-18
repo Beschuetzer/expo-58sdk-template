@@ -182,13 +182,14 @@ Starting the local stack also requires the .NET 10 SDK and a Docker-compatible
 container runtime.
 
 The initializer assigns the Expo name, slug, deep-link scheme, iOS bundle ID,
-Android package, and production API/OIDC URLs. If no valid EAS project ID is
-configured, it runs EAS CLI to create or link a project and writes the UUID to
-the app config; sign in to Expo or choose an account when prompted. It creates
-no local API environment file. It also synchronizes the API audience and
-OAuth callback scheme in both EAS profiles. Local API, OAuth, and Expo settings
-are defined in `AppHost/Program.cs`; production credentials and other secrets
-must still be supplied through deployment configuration.
+Android package, and production API/OIDC URLs. It also names the Aspire
+MongoDB resource after the Expo slug. If no valid EAS project ID is configured,
+it runs EAS CLI to create or link a project and writes the UUID to the app
+config; sign in to Expo or choose an account when prompted. It creates no local
+API environment file. It also synchronizes the API audience and OAuth callback
+scheme in both EAS profiles. Local API, OAuth, and Expo settings are defined in
+`AppHost/Program.cs`; production credentials and other secrets must still be
+supplied through deployment configuration.
 You can rerun `npm run init` to revise these settings; an existing valid EAS
 project ID is retained.
 

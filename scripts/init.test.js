@@ -48,6 +48,7 @@ const trackedFiles = [
   'libs/oauth2-mobile/package.json',
   templateSolutionFileName,
   'AppHost/aspire.config.json',
+  'AppHost/Program.cs',
   `AppHost/${templateAppHostProjectFileName}`,
 ];
 
@@ -302,6 +303,11 @@ function createFixture(t) {
       path: templateAppHostProjectFileName,
     },
   });
+  writeText(
+    root,
+    'AppHost/Program.cs',
+    'var mongo = builder.AddMongoDB("mongo").WithReplicaSet();\n',
+  );
   writeText(root, `AppHost/${templateAppHostProjectFileName}`, '<Project />\n');
   writeText(
     root,
@@ -323,7 +329,7 @@ function createFixture(t) {
   return { root };
 }
 
-function runInit(fixture, answers, env = process.env) {
+function runInit(fixture, answers, env = process.env, timeout = 10000) {
   return spawnSync(
     process.execPath,
     [path.join(fixture.root, 'scripts', 'init.js')],
@@ -331,7 +337,7 @@ function runInit(fixture, answers, env = process.env) {
       cwd: fixture.root,
       input: `${answers.join('\n')}\n`,
       encoding: 'utf8',
-      timeout: 10000,
+      timeout,
       env,
     },
   );
@@ -346,7 +352,11 @@ function runGit(root, args, env = process.env) {
   if (result.error) {
     throw result.error;
   }
-  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  assert.equal(
+    result.status,
+    0,
+    `${result.error ?? ''}\n${result.stdout}\n${result.stderr}`,
+  );
   return result.stdout.trim();
 }
 
@@ -386,7 +396,7 @@ function assertRejectedBeforeWrites(t, answers, expectedMessage) {
   assertUnchanged(fixture, snapshot);
 }
 
-test('initializes the pinned submodule from a plain clone', (t) => {
+test('updates the identity-server submodule to the latest main commit', (t) => {
   const fixture = createFixture(t);
   const identityRoot = fs.mkdtempSync(
     path.join(os.tmpdir(), 'expo-init-submodule-source-'),
@@ -415,7 +425,7 @@ test('initializes the pinned submodule from a plain clone', (t) => {
     'Create test identity repo',
   ]);
   runGit(identityRoot, ['branch', '-M', 'main']);
-  const identityCommit = runGit(identityRoot, ['rev-parse', 'HEAD']);
+  const pinnedIdentityCommit = runGit(identityRoot, ['rev-parse', 'HEAD']);
 
   runGit(fixture.root, ['init', '--quiet']);
   runGit(fixture.root, ['config', 'user.name', 'Init Test']);
@@ -433,6 +443,12 @@ test('initializes the pinned submodule from a plain clone', (t) => {
     'apps/identity-server',
   ]);
   runGit(fixture.root, ['commit', '--quiet', '-m', 'Add test submodule']);
+
+  writeText(identityRoot, 'README.md', 'Updated identity server on main\n');
+  runGit(identityRoot, ['add', 'README.md']);
+  runGit(identityRoot, ['commit', '--quiet', '-m', 'Advance main']);
+  const latestMainCommit = runGit(identityRoot, ['rev-parse', 'HEAD']);
+  assert.notEqual(latestMainCommit, pinnedIdentityCommit);
   runGit(os.tmpdir(), [
     'clone',
     '--quiet',
@@ -464,20 +480,31 @@ test('initializes the pinned submodule from a plain clone', (t) => {
       'https://identity.example.test',
     ],
     submoduleEnvironment,
+    60000,
   );
-  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  assert.equal(
+    result.status,
+    0,
+    `${result.error ?? ''}\n${result.stdout}\n${result.stderr}`,
+  );
+  assert.ok(
+    fs
+      .readFileSync(path.join(cloneRoot, 'AppHost', 'Program.cs'), 'utf8')
+      .includes('builder.AddMongoDB("initialized-app")'),
+    'the MongoDB resource should use the configured Expo slug',
+  );
   assert.equal(
     runGit(path.join(cloneRoot, 'apps', 'identity-server'), [
       'rev-parse',
       'HEAD',
     ]),
-    identityCommit,
+    latestMainCommit,
   );
   assert.ok(
     runGit(cloneRoot, ['submodule', 'status', '--recursive']).startsWith(
-      `${identityCommit} apps/identity-server`,
+      `+${latestMainCommit} apps/identity-server`,
     ),
-    'the submodule should be initialized at the pinned commit',
+    'the submodule should be initialized at the latest main commit',
   );
   assert.deepEqual(
     fs
@@ -530,6 +557,12 @@ test('reruns update workspace packages and references consistently', (t) => {
     'https://identity.example.test/tenant/',
   ]);
   assert.equal(firstRun.status, 0, `${firstRun.stdout}\n${firstRun.stderr}`);
+  assert.ok(
+    fs
+      .readFileSync(path.join(fixture.root, 'AppHost', 'Program.cs'), 'utf8')
+      .includes('builder.AddMongoDB("first-app")'),
+    'the MongoDB resource should use the first configured Expo slug',
+  );
   assert.ok(
     fs.existsSync(path.join(fixture.root, 'first-app.slnx')),
     'solution file should be renamed to the first Expo slug',
@@ -595,7 +628,19 @@ test('reruns update workspace packages and references consistently', (t) => {
     path.join(fixture.root, 'second-app.slnx'),
     'utf8',
   );
+  const appHostProgram = fs.readFileSync(
+    path.join(fixture.root, 'AppHost', 'Program.cs'),
+    'utf8',
+  );
 
+  assert.ok(
+    appHostProgram.includes('builder.AddMongoDB("second-app")'),
+    'rerunning init should update the MongoDB resource to the current Expo slug',
+  );
+  assert.ok(
+    !appHostProgram.includes('builder.AddMongoDB("first-app")'),
+    'rerunning init should remove the previous MongoDB resource name',
+  );
   assert.equal(rootPackage.name, 'second-app');
   assert.equal(apiPackage.dependencies[newSharedTypesName], '*');
   assert.equal(apiPackage.dependencies[newOAuth2Name], '*');
