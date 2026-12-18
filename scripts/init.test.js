@@ -500,6 +500,24 @@ test('updates the identity-server submodule to the latest main commit', (t) => {
     ]),
     latestMainCommit,
   );
+  assert.equal(
+    runGit(path.join(cloneRoot, 'apps', 'identity-server'), [
+      'branch',
+      '--show-current',
+    ]),
+    'main',
+    'the identity-server submodule should be checked out on main',
+  );
+  assert.equal(
+    runGit(path.join(cloneRoot, 'apps', 'identity-server'), [
+      'rev-parse',
+      '--abbrev-ref',
+      '--symbolic-full-name',
+      '@{upstream}',
+    ]),
+    'origin/main',
+    'the identity-server main branch should track origin/main',
+  );
   assert.ok(
     runGit(cloneRoot, ['submodule', 'status', '--recursive']).startsWith(
       `+${latestMainCommit} apps/identity-server`,

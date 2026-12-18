@@ -167,6 +167,19 @@ function validateDeepLinkScheme(scheme) {
   }
 }
 
+function runIdentityServerGitCommand(args, description) {
+  const result = spawnSync('git', ['-C', identityServerRoot, ...args], {
+    cwd: root,
+    stdio: 'inherit',
+  });
+  if (result.error) {
+    throw new Error(`Unable to ${description}: ${result.error.message}`);
+  }
+  if (result.status !== 0) {
+    throw new Error(`${description} failed.`);
+  }
+}
+
 function initializeSubmodules() {
   const gitmodulesPath = path.join(root, '.gitmodules');
   if (!fs.existsSync(gitmodulesPath)) {
@@ -210,6 +223,52 @@ function initializeSubmodules() {
       'Identity-server submodule update failed. Run "git submodule update --remote -- apps/identity-server" from the repository root and retry.',
     );
   }
+
+  const mainBranchResult = spawnSync(
+    'git',
+    [
+      '-C',
+      identityServerRoot,
+      'show-ref',
+      '--verify',
+      '--quiet',
+      'refs/heads/main',
+    ],
+    {
+      cwd: root,
+      stdio: 'ignore',
+    },
+  );
+  if (mainBranchResult.error) {
+    throw new Error(
+      `Unable to check the identity-server main branch: ${mainBranchResult.error.message}`,
+    );
+  }
+
+  if (mainBranchResult.status === 1) {
+    runIdentityServerGitCommand(
+      ['switch', '--track', '--create', 'main', 'origin/main'],
+      'create the identity-server main branch',
+    );
+  } else if (mainBranchResult.status === 0) {
+    runIdentityServerGitCommand(
+      ['switch', 'main'],
+      'switch to the identity-server main branch',
+    );
+    runIdentityServerGitCommand(
+      ['merge', '--ff-only', 'origin/main'],
+      'fast-forward the identity-server main branch',
+    );
+  } else {
+    throw new Error(
+      'Unable to determine whether the identity-server main branch exists.',
+    );
+  }
+
+  runIdentityServerGitCommand(
+    ['branch', '--set-upstream-to=origin/main', 'main'],
+    'configure the identity-server main branch to track origin/main',
+  );
 
   return true;
 }
