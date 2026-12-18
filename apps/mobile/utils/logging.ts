@@ -3,7 +3,7 @@ import {
   parseLogLevel,
   type LogFields,
   type LogLevel,
-} from 'logging';
+} from '@expo-58sdk-template/logging';
 
 import { getIsDevelopmentMode } from './environment';
 import { queueMobileLogEntry } from './mobileLogRelay';

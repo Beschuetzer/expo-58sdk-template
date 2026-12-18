@@ -1,9 +1,9 @@
+import type { LogEntry } from '@expo-58sdk-template/logging';
 import type {
   MobileLogBatchRequest,
   MobileLogBatchResponse,
   MobileLogEntry,
 } from '@expo-58sdk-template/shared-types';
-import type { LogEntry } from 'logging';
 import { DefinitiveOAuthRejectionError } from 'oauth2-mobile/errors';
 import { AppState, Platform } from 'react-native';
 
