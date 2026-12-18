@@ -300,11 +300,7 @@ function createFixture(t) {
       path: templateAppHostProjectFileName,
     },
   });
-  writeText(
-    root,
-    `AppHost/${templateAppHostProjectFileName}`,
-    '<Project />\n',
-  );
+  writeText(root, `AppHost/${templateAppHostProjectFileName}`, '<Project />\n');
   writeText(
     root,
     templateSolutionFileName,
@@ -505,8 +501,12 @@ test('initializes the pinned submodule from a plain clone', (t) => {
         cwd: path.join(cloneRoot, 'apps', 'identity-server'),
         args: ['run', 'prisma:generate'],
       },
+      {
+        cwd: cloneRoot,
+        args: ['run', 'lint'],
+      },
     ],
-    'root dependencies should be installed before EAS initialization, followed by identity-server dependencies and Prisma clients',
+    'root dependencies should be installed before EAS initialization, then identity-server dependencies, Prisma clients, and lint autofixes',
   );
   assert.equal(
     readJson({ root: cloneRoot }, 'apps/mobile/app.json').expo.extra.eas

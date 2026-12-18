@@ -1,4 +1,3 @@
-/* global __dirname */
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -295,9 +294,7 @@ function findAppHostProjectFile(solutionFilePath) {
     );
   }
 
-  const aspireConfig = JSON.parse(
-    fs.readFileSync(aspireConfigPath, 'utf8'),
-  );
+  const aspireConfig = JSON.parse(fs.readFileSync(aspireConfigPath, 'utf8'));
   if (aspireConfig.appHost?.path !== projectFileName) {
     throw new Error(
       `AppHost/aspire.config.json must reference ${projectFileName}.`,
@@ -704,6 +701,7 @@ async function main() {
     renameSolutionFile(solutionFilePath, slug);
     if (hasSubmodules) {
       installIdentityServerDependencies();
+      runNpmCommand(root, ['run', 'lint'], 'Lint autofix');
     }
 
     console.log('\nInitialized mobile deployment configuration.');
