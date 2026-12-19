@@ -391,20 +391,38 @@ function findAppHostProjectFile(solutionFilePath) {
 
 function renameMongoResource(slug) {
   const contents = fs.readFileSync(appHostProgramPath, 'utf8');
-  const mongoResourcePattern = /(builder\.AddMongoDB\(\s*")[^"]+("\s*\))/g;
-  const matches = [...contents.matchAll(mongoResourcePattern)];
-  if (matches.length !== 1) {
-    throw new Error(
-      `Expected exactly one MongoDB resource registration in AppHost/Program.cs, found ${matches.length}.`,
-    );
+  function replaceOne(source, pattern, description, replacement) {
+    const matches = [...source.matchAll(pattern)];
+    if (matches.length !== 1) {
+      throw new Error(
+        `Expected exactly one ${description} in AppHost/Program.cs, found ${matches.length}.`,
+      );
+    }
+    return source.replace(pattern, replacement);
   }
 
-  const updatedContents = contents.replace(
-    mongoResourcePattern,
-    (_match, prefix, suffix) => `${prefix}${slug}${suffix}`,
+  const updatedContents = replaceOne(
+    contents,
+    /(var\s+mongo\s*=\s*builder\.AddMongoDB\(\s*")[^"]+("\s*\)[^;]*;)/g,
+    'MongoDB resource registration',
+    (_match, prefix, suffix) =>
+      `${prefix}${slug}${replaceOne(
+        suffix,
+        /(\.WithDataVolume\(\s*")[^"]+("\s*\))/g,
+        'MongoDB data volume',
+        (_volume, volumePrefix, volumeSuffix) =>
+          `${volumePrefix}${slug}-data${volumeSuffix}`,
+      )}`,
   );
-  if (updatedContents !== contents) {
-    fs.writeFileSync(appHostProgramPath, updatedContents, 'utf8');
+  const updatedDatabaseContents = replaceOne(
+    updatedContents,
+    /(var\s+database\s*=\s*mongo\.AddDatabase\(\s*")[^"]+("\s*,\s*")[^"]+("\s*\))/g,
+    'API MongoDB database registration',
+    (_match, prefix, separator, suffix) =>
+      `${prefix}${slug}-dev${separator}${slug}_dev${suffix}`,
+  );
+  if (updatedDatabaseContents !== contents) {
+    fs.writeFileSync(appHostProgramPath, updatedDatabaseContents, 'utf8');
   }
 }
 

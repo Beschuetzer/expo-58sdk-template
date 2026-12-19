@@ -306,7 +306,10 @@ function createFixture(t) {
   writeText(
     root,
     'AppHost/Program.cs',
-    'var mongo = builder.AddMongoDB("mongo").WithReplicaSet();\n',
+    fs.readFileSync(
+      path.join(__dirname, '..', 'AppHost', 'Program.cs'),
+      'utf8',
+    ),
   );
   writeText(root, `AppHost/${templateAppHostProjectFileName}`, '<Project />\n');
   writeText(
@@ -581,6 +584,16 @@ test('reruns update workspace packages and references consistently', (t) => {
       .includes('builder.AddMongoDB("first-app")'),
     'the MongoDB resource should use the first configured Expo slug',
   );
+  const firstAppHostProgram = fs.readFileSync(
+    path.join(fixture.root, 'AppHost', 'Program.cs'),
+    'utf8',
+  );
+  assert.ok(firstAppHostProgram.includes('.WithDataVolume("first-app-data")'));
+  assert.ok(
+    firstAppHostProgram.includes(
+      'mongo.AddDatabase("first-app-dev", "first-app_dev")',
+    ),
+  );
   assert.ok(
     fs.existsSync(path.join(fixture.root, 'first-app.slnx')),
     'solution file should be renamed to the first Expo slug',
@@ -658,6 +671,19 @@ test('reruns update workspace packages and references consistently', (t) => {
   assert.ok(
     !appHostProgram.includes('builder.AddMongoDB("first-app")'),
     'rerunning init should remove the previous MongoDB resource name',
+  );
+  assert.ok(appHostProgram.includes('.WithDataVolume("second-app-data")'));
+  assert.ok(
+    appHostProgram.includes(
+      'mongo.AddDatabase("second-app-dev", "second-app_dev")',
+    ),
+  );
+  assert.ok(!appHostProgram.includes('first-app-data'));
+  assert.ok(!appHostProgram.includes('first-app_dev'));
+  assert.ok(
+    appHostProgram.includes(
+      'mongo.AddDatabase("identity-server-db", "identity_server")',
+    ),
   );
   assert.equal(rootPackage.name, 'second-app');
   assert.equal(apiPackage.dependencies[newSharedTypesName], '*');
@@ -814,6 +840,37 @@ test('numeric slugs produce valid default identifiers and schemes', (t) => {
   assert.equal(appConfig.expo.ios.bundleIdentifier, 'com.app123app');
   assert.equal(appConfig.expo.android.package, 'com.app123app');
   assert.equal(appConfig.expo.scheme, 'app123app');
+  const appHostProgram = fs.readFileSync(
+    path.join(fixture.root, 'AppHost', 'Program.cs'),
+    'utf8',
+  );
+  assert.ok(appHostProgram.includes('.WithDataVolume("123-app-data")'));
+  assert.ok(
+    appHostProgram.includes('mongo.AddDatabase("123-app-dev", "123-app_dev")'),
+  );
+});
+
+test('missing MongoDB volume fails before modifying project files', (t) => {
+  const fixture = createFixture(t);
+  const programPath = path.join(fixture.root, 'AppHost', 'Program.cs');
+  const program = fs.readFileSync(programPath, 'utf8');
+  fs.writeFileSync(
+    programPath,
+    program.replace('.WithDataVolume("expoSDK58-template-data")', ''),
+  );
+  const snapshot = captureTrackedFiles(fixture);
+  const result = runInit(fixture, [
+    'Valid App',
+    'valid-app',
+    'com.example.app',
+    'com.example.app',
+    'validapp',
+    'https://api.example.test',
+    'https://identity.example.test',
+  ]);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Expected exactly one MongoDB data volume/);
+  assertUnchanged(fixture, snapshot);
 });
 
 test('invalid app identities fail before writing project files', (t) => {
